@@ -5,6 +5,7 @@ import {useHistory, useLocation} from '@docusaurus/router';
 import {articleUrl, resolveRequestedPath} from '@site/src/utils/article-routes.mjs';
 
 import MarkdownPreview, {splitFrontMatter} from '@site/src/components/admin/MarkdownPreview';
+import articleStyles from '@site/src/components/ArticleTypography.module.css';
 import styles from './styles.module.css';
 
 type ArticleSummary = {
@@ -16,6 +17,7 @@ type ArticleSummary = {
 };
 
 type ApiResult<T> = {success: boolean; data: T; message?: string};
+type ArticleFile = {path: string; content: string};
 
 async function fetchJson<T>(path: string): Promise<T> {
   const response = await fetch(path, {credentials: 'same-origin', cache: 'no-store', headers: {accept: 'application/json'}});
@@ -35,12 +37,15 @@ export default function NotesPage() {
   const location = useLocation();
   const history = useHistory();
   const [articles, setArticles] = useState<ArticleSummary[]>([]);
-  const [selected, setSelected] = useState('');
-  const [content, setContent] = useState('');
+  const [file, setFile] = useState<ArticleFile | null>(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingArticle, setLoadingArticle] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('');
+  const [listOpen, setListOpen] = useState(false);
+  const requested = new URLSearchParams(location.search).get('path') || '';
+  const selected = resolveRequestedPath(articles, requested) || (!requested ? articles[0]?.path : '') || '';
+  const body = useMemo(() => file?.path === selected ? splitFrontMatter(file.content).body : null, [file, selected]);
 
   const loadList = useCallback(async () => {
     setLoadingList(true);
@@ -60,22 +65,16 @@ export default function NotesPage() {
   }, [loadList]);
 
   useEffect(() => {
-    if (!articles.length) return;
-    const requested = new URLSearchParams(location.search).get('path') || '';
-    setSelected(resolveRequestedPath(articles, requested) || (!requested ? articles[0]?.path : '') || '');
-  }, [articles, location.search]);
-
-  useEffect(() => {
     if (!selected) return;
     let cancelled = false;
     setLoadingArticle(true);
     setError('');
-    fetchJson<{path: string; content: string}>(
+    fetchJson<ArticleFile>(
       `/api/content/file?path=${encodeURIComponent(selected)}`,
     )
       .then((data) => {
         if (cancelled) return;
-        setContent(data.content);
+        setFile(data);
       })
       .catch((caught) => {
         if (cancelled) return;
@@ -89,8 +88,17 @@ export default function NotesPage() {
     };
   }, [selected, articles]);
 
+  useEffect(() => {
+    if (body === null || !location.hash) return;
+    try {
+      document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+    } catch {
+      // Ignore malformed percent escapes in the fragment.
+    }
+  }, [body, location.hash]);
+
   const openArticle = (path: string) => {
-    setSelected(path);
+    setListOpen(false);
     history.replace(articleUrl(path));
   };
 
@@ -110,22 +118,11 @@ export default function NotesPage() {
   }, [articles, filter]);
 
   const current = articles.find((article) => article.path === selected) || null;
+  const updated = current && formatDate(current.updatedAt);
 
   return (
-    <Layout title="文章" description="站内文章，由数据仓库实时提供。">
+    <Layout title={current?.title || '文章'} description="站内文章与技术笔记">
       <main className={styles.page}>
-        <header className={styles.header}>
-          <div>
-            <span className={styles.eyebrow}>RUNTIME ARTICLES</span>
-            <h1>文章</h1>
-            <p>文章来自数据仓库，更新后无需重新部署网站。</p>
-          </div>
-          <button type="button" className={styles.refreshButton} onClick={() => void loadList()}>
-            <Icon icon="lucide:refresh-cw" />
-            刷新
-          </button>
-        </header>
-
         {error ? (
           <div className={styles.errorBanner}>
             <Icon icon="lucide:circle-alert" />
@@ -134,15 +131,36 @@ export default function NotesPage() {
         ) : null}
 
         <div className={styles.layout}>
-          <aside className={styles.sidebar}>
-            <label className={styles.searchBox}>
-              <Icon icon="lucide:search" />
-              <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="搜索文章" />
-            </label>
+          <button
+            type="button"
+            className={styles.listToggle}
+            aria-controls="notes-list"
+            aria-expanded={listOpen}
+            onClick={() => setListOpen((open) => !open)}>
+            <Icon icon="lucide:list" />
+            文章目录
+            <Icon icon={listOpen ? 'lucide:chevron-up' : 'lucide:chevron-down'} />
+          </button>
+          <aside id="notes-list" className={`${styles.sidebar}${listOpen ? ` ${styles.sidebarOpen}` : ''}`}>
+            <div className={styles.searchRow}>
+              <label className={styles.searchBox}>
+                <Icon icon="lucide:search" />
+                <input
+                  type="search"
+                  aria-label="搜索文章"
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                  placeholder="搜索文章"
+                />
+              </label>
+              <button type="button" className={styles.refreshButton} onClick={() => void loadList()}>
+                刷新
+              </button>
+            </div>
             {loadingList ? (
               <div className={styles.emptyState}><Icon icon="lucide:loader-circle" />正在加载文章…</div>
             ) : sections.length ? (
-              <nav className={styles.sectionList}>
+              <nav className={styles.sectionList} aria-label="文章目录">
                 {sections.map(([section, items]) => (
                   <div key={section} className={styles.sectionGroup}>
                     <span className={styles.sectionName}>{section || '根目录'}</span>
@@ -151,6 +169,7 @@ export default function NotesPage() {
                         type="button"
                         key={article.path}
                         className={article.path === selected ? styles.articleActive : styles.articleButton}
+                        aria-current={article.path === selected ? 'page' : undefined}
                         onClick={() => openArticle(article.path)}>
                         <Icon icon="lucide:file-text" />
                         <span>{article.title}</span>
@@ -165,20 +184,29 @@ export default function NotesPage() {
           </aside>
 
           <article className={styles.article}>
-            {loadingArticle ? (
-              <div className={styles.emptyState}><Icon icon="lucide:loader-circle" />正在加载…</div>
-            ) : current ? (
+            {current ? (
               <>
-                <h1 className={styles.articleTitle}>{current.title}</h1>
-                <div className={styles.articleMeta}>
-                  <span>{current.path}</span>
-                  {current.tags.length ? <span className={styles.tags}>{current.tags.map((tag) => <em key={tag}>{tag}</em>)}</span> : null}
-                  {formatDate(current.updatedAt) ? <span>更新于 {formatDate(current.updatedAt)}</span> : null}
-                </div>
-                <MarkdownPreview source={splitFrontMatter(content).body} sourcePath={selected} />
+                <header className={styles.articleHeader}>
+                  <h1 className={articleStyles.title}>{current.title}</h1>
+                  {updated || current.tags.length > 0 ? (
+                    <div className={styles.articleMeta}>
+                      {updated ? <span>更新于 {updated}</span> : null}
+                      {current.tags.map((tag) => <span key={tag} className={styles.tag}>{tag}</span>)}
+                    </div>
+                  ) : null}
+                </header>
+                {loadingArticle || (body === null && !error) ? (
+                  <div className={styles.emptyState} role="status"><Icon icon="lucide:loader-circle" />正在加载文章…</div>
+                ) : body !== null ? (
+                  <MarkdownPreview key={selected} source={body} sourcePath={selected} articleTitle={current.title} siteStyles />
+                ) : null}
               </>
+            ) : loadingList ? (
+              <div className={styles.emptyState} role="status"><Icon icon="lucide:loader-circle" />正在加载文章…</div>
             ) : (
-              <div className={styles.emptyState}>从左侧选择一篇文章。</div>
+              <div className={styles.emptyState}>
+                {requested ? '文章暂时无法读取。' : '请选择一篇文章。'}
+              </div>
             )}
           </article>
         </div>

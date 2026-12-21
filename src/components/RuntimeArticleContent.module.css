@@ -1,7 +1,3 @@
-.runtimeArticle {
-  min-width: 0;
-}
-
 .runtimeArticle:global(.theme-doc-markdown) > h1:first-child {
   margin-bottom: var(--ifm-heading-margin-bottom, 1rem);
 }

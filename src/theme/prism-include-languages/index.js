@@ -1,44 +1,9 @@
 import siteConfig from '@generated/docusaurus.config';
+import {installSystemVerilog} from './systemVerilog';
 import {installVcFormalTcl} from './vcFormalTcl';
 
 const escapeWord = (word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const words = (items, flags = 'i') => new RegExp(`\\b(?:${items.map(escapeWord).join('|')})\\b`, flags);
-
-function installSystemVerilog(Prism) {
-  // Place these tokens before Prism's generic kernel-function matcher so
-  // $past/$stable and other verification functions use the function palette.
-  Prism.languages.insertBefore('verilog', 'kernel-function', {
-    'preprocessor-directive': {
-      pattern: /(^\s*)`(?:begin_keywords|celldefine|default_nettype|define|else|elsif|end_keywords|endcelldefine|endif|ifdef|ifndef|include|line|nounconnected_drive|pragma|resetall|timescale|unconnected_drive)\b[^\r\n]*/m,
-      lookbehind: true,
-      alias: 'property',
-      inside: {
-        directive: {
-          pattern: /^`\w+/,
-          alias: 'keyword',
-        },
-        string: /"(?:\\.|[^"\\\r\n])*"/,
-        number: /\b\d+(?:\.\d+)?(?:fs|ps|ns|us|ms|s)\b/i,
-      },
-    },
-    macro: {
-      pattern: /`[A-Za-z_]\w*/,
-      alias: 'constant',
-    },
-    'system-task': {
-      pattern: /\$[A-Za-z_]\w*/,
-      alias: 'function',
-    },
-    'time-literal': {
-      pattern: /\b(?:\d+(?:\.\d*)?|\.\d+)(?:fs|ps|ns|us|ms|s)\b/i,
-      alias: 'number',
-    },
-  });
-
-  Prism.languages.systemverilog = Prism.languages.verilog;
-  Prism.languages.sv = Prism.languages.verilog;
-  Prism.languages.sva = Prism.languages.verilog;
-}
 
 function installRiscvAssembly(Prism) {
   const scalarInstructions = [

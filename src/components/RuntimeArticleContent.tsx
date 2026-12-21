@@ -92,5 +92,13 @@ export default function RuntimeArticleContent({sourcePath, fallbackTitle, showTi
   const markdownClass = showTitle
     ? `${styles.runtimeArticle} theme-doc-markdown`
     : styles.runtimeArticle;
-  return <MarkdownPreview source={body} className={markdownClass} sourcePath={normalizedPath} siteStyles />;
+  return (
+    <MarkdownPreview
+      source={body}
+      className={markdownClass}
+      sourcePath={normalizedPath}
+      articleTitle={showTitle ? undefined : title}
+      siteStyles
+    />
+  );
 }

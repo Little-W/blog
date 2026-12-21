@@ -1,6 +1,9 @@
 /* eslint-disable @typescript-eslint/no-var-requires, global-require */
 import Prism from 'prism-react-renderer/prism';
 
+const {installSystemVerilog} = require('../../theme/prism-include-languages/systemVerilog') as {
+  installSystemVerilog: (prism: unknown) => void;
+};
 const {installVcFormalTcl} = require('../../theme/prism-include-languages/vcFormalTcl') as {
   installVcFormalTcl: (prism: unknown) => void;
 };
@@ -69,11 +72,6 @@ const ALIASES: Record<string, string> = {
   'c#': 'csharp',
   objc: 'objectivec',
   dockerfile: 'docker',
-  sv: 'verilog',
-  systemverilog: 'verilog',
-  'system-verilog': 'verilog',
-  hdl: 'verilog',
-  v: 'verilog',
   vhd: 'vhdl',
   ps1: 'powershell',
   pwsh: 'powershell',
@@ -113,24 +111,7 @@ function ensureLanguages() {
     }
   }
   installVcFormalTcl(Prism);
-  if (Prism.languages.verilog && !Prism.languages.verilog['sva-delay']) {
-    Prism.languages.insertBefore('verilog', 'number', {
-      'sva-delay': {
-        pattern: /##\s*(?:\[\s*(?:\d+|\$)?\s*(?::\s*(?:\d+|\$)?\s*)?\]|\d+|\$)/,
-        greedy: true,
-        alias: 'operator',
-      },
-      'sva-implication': {
-        pattern: /\|->|\|=>|#-#|#=#/,
-        alias: 'operator',
-      },
-      'sva-repetition': {
-        pattern: /\[(?:\*|=|->)\s*(?:\d+\s*(?::\s*(?:\d+|\$))?)?\s*\]/,
-        greedy: true,
-        alias: 'operator',
-      },
-    });
-  }
+  installSystemVerilog(Prism);
 }
 
 export function registerCodeLanguages() {

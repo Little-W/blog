@@ -9,10 +9,12 @@ import remarkParse from 'remark-parse';
 import remarkMath from 'remark-math';
 import toHast from 'mdast-util-to-hast';
 import katex from 'katex';
+import ArticleFigure from '@site/src/components/ArticleFigure';
 import {articleUrl} from '@site/src/utils/article-routes.mjs';
 import 'katex/dist/katex.min.css';
 
 import {highlightToHtml, languageFromClassName, registerCodeLanguages} from './codeHighlight';
+import articleStyles from '@site/src/components/ArticleTypography.module.css';
 import styles from '@site/src/pages/admin/styles.module.css';
 
 registerCodeLanguages();
@@ -34,11 +36,6 @@ const ALLOWED_TAGS = new Set([
   'thead', 'tbody', 'tr', 'th', 'td', 'input', 'span', 'sup', 'sub', 'kbd',
 ]);
 const VOID_TAGS = new Set(['br', 'hr', 'img', 'input']);
-const SYSTEM_VERILOG_LANGUAGES = new Set(['verilog', 'systemverilog', 'system-verilog', 'sv', 'sva', 'hdl', 'v']);
-const languageCodeClass = (language: string, className: unknown) => {
-  const value = Array.isArray(className) ? className.join(' ') : String(className || '');
-  return value || `language-${language}`;
-};
 const LINE_TAGS = new Set([
   'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote',
   'pre', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
@@ -129,7 +126,7 @@ function articleImageUrl(raw: string, sourcePath?: string): string | null {
   const {path: rawPath, suffix} = splitPathAndSuffix(safe);
   const resolved = resolveSourcePath(sourcePath, rawPath);
   const url = resolved ? assetUrl(resolved) : null;
-  return url ? `${url}${suffix}` : safe;
+  return url ? `${url}${suffix.replace(/^\?/, '&')}` : safe;
 }
 
 function articleLinkUrl(raw: string, sourcePath?: string): string | null {
@@ -143,7 +140,7 @@ function articleLinkUrl(raw: string, sourcePath?: string): string | null {
   const resolved = resolveSourcePath(sourcePath, rawPath);
   if (!resolved) return safe;
   const linkedAsset = assetUrl(resolved);
-  if (linkedAsset) return `${linkedAsset}${suffix}`;
+  if (linkedAsset) return `${linkedAsset}${suffix.replace(/^\?/, '&')}`;
   if (!/\.mdx?$/i.test(resolved) && /\.[^/]+$/.test(resolved)) return safe;
   return articleUrl(resolved, suffix);
 }
@@ -219,6 +216,12 @@ function toHastWithMath(source: string): HastNode {
   const tree = unified().use(remarkParse).use(remarkMath).parse(normalizeMathDelimiters(source));
   return toHast(tree, {
     handlers: {
+      code: (h: (node: unknown, tag: string, props: Record<string, unknown>, children: HastNode[]) => HastNode,
+        node: {lang?: string; meta?: string; value?: string}) => {
+        const properties = node.lang ? {className: [`language-${node.lang}`], metastring: node.meta} : {};
+        const value = node.value ? `${node.value}\n` : '';
+        return h(node, 'pre', {}, [h(node, 'code', properties, [{type: 'text', value}])]);
+      },
       math: (_h: unknown, node: {value?: string}) => ({
         type: 'element',
         tagName: 'div',
@@ -259,12 +262,30 @@ function renderNode(node: HastNode, key: React.Key, context: RenderContext): Rea
       dangerouslySetInnerHTML: {__html: html},
     });
   }
-  const children = node.children?.map((child, index) => renderNode(child, index, context));
+  const startLine = node.position?.start?.line;
+  const onlyChild = node.children?.length === 1 ? node.children[0] : undefined;
+  if (context.siteStyles && tag === 'p' && onlyChild?.tagName === 'img' && onlyChild.properties?.src) {
+    const image = onlyChild.properties;
+    const src = articleImageUrl(String(image.src), context.sourcePath);
+    if (src) {
+      return (
+        <ArticleFigure
+          key={`${key}:${src}`}
+          src={src}
+          alt={String(image.alt || '')}
+          caption={typeof image.title === 'string' ? image.title : undefined}
+          line={typeof startLine === 'number' ? context.offset + startLine : undefined}
+        />
+      );
+    }
+  }
+  const children = tag === 'code'
+    ? collectText(node)
+    : node.children?.map((child, index) => renderNode(child, index, context));
   if (!ALLOWED_TAGS.has(tag)) {
     return <React.Fragment key={key}>{children}</React.Fragment>;
   }
   const props: Record<string, unknown> = {key};
-  const startLine = node.position?.start?.line;
   if (typeof startLine === 'number' && LINE_TAGS.has(tag)) props['data-line'] = context.offset + startLine;
   if (properties.className) {
     props.className = Array.isArray(properties.className) ? properties.className.join(' ') : String(properties.className);
@@ -280,7 +301,7 @@ function renderNode(node: HastNode, key: React.Key, context: RenderContext): Rea
         props.target = '_blank';
         props.rel = 'noreferrer';
       }
-      if (/^\/(?:docs|blog)\//i.test(href)) {
+      if (/^\/(?:docs\/|blog\/|notes\/\?)/i.test(href)) {
         const linkProps = {...props, to: href};
         delete linkProps.href;
         return React.createElement(Link, linkProps, children);
@@ -291,6 +312,7 @@ function renderNode(node: HastNode, key: React.Key, context: RenderContext): Rea
     const src = articleImageUrl(String(properties.src), context.sourcePath);
     if (src) props.src = src;
     props.loading = 'lazy';
+    props.decoding = 'async';
     props.alt = String(properties.alt || '');
   }
   if (tag === 'ol' && properties.start) props.start = Number(properties.start);
@@ -301,30 +323,13 @@ function renderNode(node: HastNode, key: React.Key, context: RenderContext): Rea
   }
   if (tag === 'pre') {
     const codeNode = node.children?.find((child) => child.tagName === 'code');
-    const language = languageFromClassName(codeNode?.properties?.className);
-    if (context.siteStyles && language && SYSTEM_VERILOG_LANGUAGES.has(language.toLocaleLowerCase())) {
-      const codeClass = languageCodeClass(language, codeNode?.properties?.className);
-      const highlightedCode = React.createElement('pre', props, React.createElement('code', {
-        key: 'code',
-        className: codeClass,
-        dangerouslySetInnerHTML: {__html: highlightToHtml(collectText(codeNode || node), language)},
-      }));
-      return React.createElement(
-        'div',
-        {key, className: `${styles.markdownPreview} ${styles.verilogCodeBlock}`},
-        highlightedCode,
-      );
-    }
+    const language = languageFromClassName(codeNode?.properties?.className)?.toLowerCase();
     if (context.siteStyles) {
-      const codeClassName = codeNode?.properties?.className;
-      const codeClass = Array.isArray(codeClassName) ? codeClassName.join(' ') : String(codeClassName || '');
-      const codeProperties = codeNode?.properties || {};
+      const meta = codeNode?.properties?.metastring;
       return React.createElement(CodeBlock, {
         key,
-        className: codeClass || undefined,
-        language: language || undefined,
-        metastring: typeof codeProperties.metastring === 'string' ? codeProperties.metastring : undefined,
-        title: typeof codeProperties.title === 'string' ? codeProperties.title : undefined,
+        language: language || 'text',
+        metastring: typeof meta === 'string' ? meta : undefined,
       }, collectText(codeNode || node));
     }
     const codeProps: Record<string, unknown> = {
@@ -459,17 +464,30 @@ function renderInline(text: string, line: number, context: RenderContext): React
   return inlineNodes.map((child, index) => renderNode(child, index, {...context, offset: Math.max(0, line - 1)}));
 }
 
-function renderMarkdown(text: string, offset: number, context: RenderContext): React.ReactNode {
+function renderMarkdown(text: string, offset: number, context: RenderContext, articleTitle?: string): React.ReactNode {
   const hast = toHastWithMath(text);
-  return hast.children?.map((child, index) => renderNode(child, index, {...context, offset}));
+  const nodes = hast.children || [];
+  const normalizeTitle = (title: string) => title.replace(/\s+/g, ' ').trim();
+  const duplicatesTitle = articleTitle && nodes[0]?.tagName === 'h1'
+    && normalizeTitle(collectText(nodes[0])) === normalizeTitle(articleTitle);
+  return (duplicatesTitle ? nodes.slice(1) : nodes).map((child, index) => renderNode(child, index, {...context, offset}));
 }
 
-export function MarkdownPreview({source, className, lineOffset = 0, sourcePath, siteStyles = false}: {source: string; className?: string; lineOffset?: number; sourcePath?: string; siteStyles?: boolean}) {
+type MarkdownPreviewProps = {
+  source: string;
+  className?: string;
+  lineOffset?: number;
+  sourcePath?: string;
+  siteStyles?: boolean;
+  articleTitle?: string;
+};
+
+export function MarkdownPreview({source, className, lineOffset = 0, sourcePath, siteStyles = false, articleTitle}: MarkdownPreviewProps) {
   const segments = useMemo(() => parseSegments(source), [source]);
   const slugger = siteStyles ? new GithubSlugger() : undefined;
   const context: RenderContext = {offset: 0, sourcePath, siteStyles, slugger};
   return (
-    <div className={`${siteStyles ? 'markdown' : styles.markdownPreview}${className ? ` ${className}` : ''}`}>
+    <div className={`${siteStyles ? articleStyles.body : styles.markdownPreview}${className ? ` ${className}` : ''}`}>
       {segments.map((segment, index) => {
         if (segment.type === 'table') {
           const tableLine = lineOffset + segment.start + 1;
@@ -489,7 +507,11 @@ export function MarkdownPreview({source, className, lineOffset = 0, sourcePath, 
             </table>
           );
         }
-        return <React.Fragment key={index}>{renderMarkdown(segment.text, lineOffset + segment.start, context)}</React.Fragment>;
+        return (
+          <React.Fragment key={index}>
+            {renderMarkdown(segment.text, lineOffset + segment.start, context, index === 0 ? articleTitle : undefined)}
+          </React.Fragment>
+        );
       })}
     </div>
   );

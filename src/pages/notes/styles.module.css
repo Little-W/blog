@@ -1,53 +1,33 @@
 .page {
-  width: min(1180px, calc(100% - 2rem));
+  width: min(1200px, calc(100% - 3rem));
   margin: 2rem auto 4rem;
 }
 
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.eyebrow {
-  color: var(--ifm-color-primary);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-}
-
-.header h1 {
-  margin: 0.3rem 0 0.2rem;
-  font-size: 2rem;
-}
-
-.header p {
-  margin: 0;
-  color: var(--ifm-color-emphasis-700);
-  font-size: 0.85rem;
-}
-
+.listToggle,
 .refreshButton {
   display: inline-flex;
   min-height: 2.5rem;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 0.85rem;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
   color: var(--ifm-color-emphasis-800);
   background: var(--ifm-background-surface-color, #fff);
   border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 10px;
+  border-radius: 8px;
   cursor: pointer;
   font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.listToggle {
+  display: none;
+  justify-self: start;
 }
 
 .refreshButton:hover {
-  color: var(--ifm-color-primary-darkest);
+  background: var(--ifm-color-emphasis-100);
   border-color: color-mix(in srgb, var(--ifm-color-primary) 45%, var(--ifm-color-emphasis-300));
 }
 
@@ -66,7 +46,7 @@
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
   gap: 1.5rem;
 }
 
@@ -77,11 +57,18 @@
   gap: 0.6rem;
   align-self: start;
   position: sticky;
-  top: 1.5rem;
+  top: calc(var(--ifm-navbar-height) + 1rem);
+}
+
+.searchRow {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .searchBox {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 0.45rem;
   padding: 0 0.75rem;
@@ -92,12 +79,14 @@
 
 .searchBox input {
   width: 100%;
+  min-width: 0;
   min-height: 2.5rem;
   padding: 0;
+  color: var(--ifm-font-color-base);
   background: transparent;
   border: 0;
-  outline: none;
   font: inherit;
+  font-size: 0.875rem;
 }
 
 .sectionList {
@@ -158,41 +147,38 @@
 
 .article {
   min-width: 0;
-  padding: 1.5rem 1.75rem;
+  padding: clamp(1.5rem, 3vw, 3rem);
   background: var(--ifm-background-surface-color, #fff);
   border: 1px solid var(--ifm-color-emphasis-200);
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgb(32 73 116 / 8%);
+  border-radius: 12px;
 }
 
-.articleTitle {
-  margin-top: 0;
-  font-size: 1.8rem;
+.articleHeader {
+  max-width: 50rem;
+  margin: 0 auto 1.6rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.articleHeader > h1 {
+  font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.4rem);
 }
 
 .articleMeta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 1.5rem;
-  padding-bottom: 1rem;
-  color: var(--ifm-color-emphasis-600);
-  border-bottom: 1px solid var(--ifm-color-emphasis-200);
-  font-size: 0.76rem;
+  gap: 0.4rem;
+  margin-bottom: 0.3rem;
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.8125rem;
 }
 
-.tags {
-  display: inline-flex;
-  gap: 0.35rem;
-}
-
-.tags em {
-  padding: 0.1rem 0.5rem;
-  color: var(--ifm-color-primary-darkest);
-  background: color-mix(in srgb, var(--ifm-color-primary) 12%, transparent);
-  border-radius: 999px;
-  font-style: normal;
+.tag {
+  padding: 0.04rem 0.5rem;
+  color: var(--ifm-color-emphasis-800);
+  background: var(--ifm-color-emphasis-100);
+  border-radius: 4px;
 }
 
 .emptyState {
@@ -216,12 +202,41 @@
 }
 
 @media (max-width: 996px) {
+  .page {
+    width: calc(100% - 1.5rem);
+    margin-top: 1rem;
+  }
+
   .layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .listToggle {
+    display: inline-flex;
   }
 
   .sidebar {
+    display: none;
     position: static;
+  }
+
+  .sidebarOpen {
+    display: flex;
+  }
+
+  .sectionList {
+    max-height: min(48vh, 26rem);
+  }
+}
+
+@media (max-width: 600px) {
+  .article {
+    padding: 1.25rem 1rem;
+  }
+
+  .articleHeader {
+    margin-bottom: 1.25rem;
   }
 }
 
