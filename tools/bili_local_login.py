@@ -24,6 +24,7 @@ def read_key(root):
         '请输入 Netlify 中现有的 BILI_SESSION_ENCRYPTION_KEY。\n密钥不会显示，将仅保存在本机。',
         show='*', parent=root,
     )
+    value = value.strip() if value else value
     if not value:
         return None
     if len(value) < 24:
