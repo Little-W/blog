@@ -79,7 +79,7 @@ export function BlogUser({
           <Icon className = "tags"  icon="ri:price-tag-3-line" width="20" height="20" />
           {count.tag}
         </Link>
-        <Link className="bloginfo__num-item" href="/docs/notes/">
+        <Link className="bloginfo__num-item" href="/notes/">
           <Icon className = "docs" icon="carbon:notebook" width="20" height="20" />
           {count.doc}
        </Link>

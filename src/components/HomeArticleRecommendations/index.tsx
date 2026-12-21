@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import Link from '@docusaurus/Link';
 import {Icon} from '@iconify/react';
+import {articleUrl} from '@site/src/utils/article-routes.mjs';
 
 import styles from './styles.module.css';
 
@@ -13,11 +14,6 @@ type ArticleSummary = {
 };
 
 type ArticlePreview = ArticleSummary & {excerpt: string};
-
-function articleRoute(path: string): string {
-  const route = path.replace(/^docs\//i, '').replace(/\.mdx?$/i, '').split('/');
-  return `/docs/${route.map((part) => encodeURIComponent(part)).join('/')}`;
-}
 
 function excerptFromMarkdown(source: string): string {
   const body = String(source || '')
@@ -44,23 +40,34 @@ export default function HomeArticleRecommendations(): JSX.Element {
   const [previewLoading, setPreviewLoading] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void fetch('/api/content/list', {
-      credentials: 'same-origin',
-      headers: {accept: 'application/json'},
-      signal: controller.signal,
-    }).then(async (response) => {
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.success || !Array.isArray(payload.data?.articles)) {
-        throw new Error(payload.message || `文章列表读取失败（${response.status}）`);
-      }
-      if (!controller.signal.aborted) setArticles(payload.data.articles);
-    }).catch(() => {
-      if (!controller.signal.aborted) setArticles([]);
-    }).finally(() => {
-      if (!controller.signal.aborted) setLoading(false);
-    });
-    return () => controller.abort();
+    let controller: AbortController | null = null;
+    const refresh = () => {
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      void fetch('/api/content/list', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {accept: 'application/json'},
+        signal: current.signal,
+      }).then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.success || !Array.isArray(payload.data?.articles)) {
+          throw new Error(payload.message || `文章列表读取失败（${response.status}）`);
+        }
+        if (!current.signal.aborted) setArticles(payload.data.articles);
+      }).catch(() => {
+        // 网络暂时不可用时保留已经显示的推荐。
+      }).finally(() => {
+        if (!current.signal.aborted) setLoading(false);
+      });
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      controller?.abort();
+    };
   }, []);
 
   const selectedArticles = useMemo(() => {
@@ -118,7 +125,7 @@ export default function HomeArticleRecommendations(): JSX.Element {
           <span className={styles.eyebrow}>READING PICKS</span>
           <h2 id="home-article-recommendations">推荐阅读</h2>
         </div>
-        <Link to="/docs/notes/" className={styles.moreLink}>浏览文章库 <Icon icon="lucide:arrow-up-right" /></Link>
+        <Link to="/notes/" className={styles.moreLink}>浏览文章库 <Icon icon="lucide:arrow-up-right" /></Link>
       </header>
 
       {(loading || previewLoading) && !cards.length ? (
@@ -131,7 +138,7 @@ export default function HomeArticleRecommendations(): JSX.Element {
                 <span className={styles.number}>{String(index + 1).padStart(2, '0')}</span>
                 <span className={styles.sectionName}>{article.section.replace(/^docs\/?/, '').replace(/\//g, ' / ')}</span>
               </div>
-              <Link to={articleRoute(article.path)} className={styles.title}>{article.title}</Link>
+              <Link to={articleUrl(article.path)} className={styles.title}>{article.title}</Link>
               <p className={styles.excerpt}>{article.excerpt || '打开文章查看详细内容与示例。'}</p>
               <div className={styles.cardFooter}>
                 <div className={styles.tags}>
@@ -154,7 +161,7 @@ export default function HomeArticleRecommendations(): JSX.Element {
             <h2 id="article-preview-title">{preview.title}</h2>
             <p>{preview.excerpt || '打开文章查看详细内容与示例。'}</p>
             <div className={styles.tags}>{preview.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-            <Link to={articleRoute(preview.path)} className={styles.readButton} onClick={() => setPreview(null)}>阅读全文 <Icon icon="lucide:arrow-right" /></Link>
+            <Link to={articleUrl(preview.path)} className={styles.readButton} onClick={() => setPreview(null)}>阅读全文 <Icon icon="lucide:arrow-right" /></Link>
           </section>
         </div>
       ) : null}

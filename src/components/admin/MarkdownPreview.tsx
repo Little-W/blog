@@ -9,6 +9,7 @@ import remarkParse from 'remark-parse';
 import remarkMath from 'remark-math';
 import toHast from 'mdast-util-to-hast';
 import katex from 'katex';
+import {articleUrl} from '@site/src/utils/article-routes.mjs';
 import 'katex/dist/katex.min.css';
 
 import {highlightToHtml, languageFromClassName, registerCodeLanguages} from './codeHighlight';
@@ -135,18 +136,6 @@ function articleLinkUrl(raw: string, sourcePath?: string): string | null {
   const safe = safeUrl(raw);
   if (!safe) return null;
   if (/^(?:https?:|mailto:|tel:|\/\/|#)/i.test(safe)) {
-    const absoluteDoc = /^\/docs\/(.+\.mdx?)([?#][\s\S]*)?$/i.exec(safe);
-    if (absoluteDoc) {
-      let path: string;
-      try {
-        path = decodeURIComponent(absoluteDoc[1]);
-      } catch {
-        return safe;
-      }
-      const routeParts = ['docs', ...path.split('/')];
-      routeParts[routeParts.length - 1] = routeParts[routeParts.length - 1].replace(/\.mdx?$/i, '');
-      return `/${routeParts.map(encodeURIComponent).join('/')}${absoluteDoc[2] || ''}`;
-    }
     return safe;
   }
 
@@ -155,13 +144,8 @@ function articleLinkUrl(raw: string, sourcePath?: string): string | null {
   if (!resolved) return safe;
   const linkedAsset = assetUrl(resolved);
   if (linkedAsset) return `${linkedAsset}${suffix}`;
-  if (!/\.mdx?$/i.test(resolved)) return safe;
-
-  const routeParts = resolved.replace(/\.mdx?$/i, '').split('/');
-  const route = routeParts[0].toLowerCase() === 'docs'
-    ? `/docs/${routeParts.slice(1).map(encodeURIComponent).join('/')}`
-    : `/${routeParts.map(encodeURIComponent).join('/')}`;
-  return `${route}${suffix}`;
+  if (!/\.mdx?$/i.test(resolved) && /\.[^/]+$/.test(resolved)) return safe;
+  return articleUrl(resolved, suffix);
 }
 
 function renderText(value: string, key: React.Key): React.ReactNode {

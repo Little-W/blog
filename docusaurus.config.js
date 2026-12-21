@@ -54,18 +54,18 @@ const config = {
           items: [
 			{
               label: '日语',
-              to: 'docs/notes/Japanese',
+              to: '/notes/?path=docs%2Fnotes%2FJapanese%2Findex.md',
             },
 			{
               label: '数字设计',
-              to: 'docs/notes/digital-design',
+              to: '/notes/?path=docs%2Fnotes%2Fdigital-design%2Findex.md',
             },
           ],
         },
 		 {
               label: '其他文章',
 			  position: 'right',
-              to: 'docs/etc/',
+              to: '/notes/?path=docs%2Fetc%2Findex.md',
           },
         {
               label: '标签',
@@ -107,11 +107,11 @@ const config = {
           },
 		 {
               label: '笔记',
-              to: 'docs/notes/',
+              to: '/notes/?path=docs%2Fnotes%2Findex.md',
           },
 		  {
               label: '杂项',
-              to: 'docs/etc/',
+              to: '/notes/?path=docs%2Fetc%2Findex.md',
           },
            {
               label: '标签',

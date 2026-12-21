@@ -66,7 +66,7 @@ function Hero() {
                 </Link>
               ),
               notes: (
-                <Link to="/docs/notes/">
+                <Link to="/notes/">
                   <Translate id="hompage.hero.notes">学习笔记</Translate>
                 </Link>
               ),
