@@ -55,7 +55,7 @@
     padding: 8px 10px;
     overflow: hidden;
     color: #3d4667;
-    font-family: "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+    font-family: var(--ifm-font-family-base, system-ui, sans-serif);
     font-size: 12px;
     font-weight: 700;
     line-height: 1.55;
@@ -261,7 +261,7 @@
     max-height: min(430px, calc(100vh - 72px));
     overflow: hidden;
     color: #314b65;
-    font-family: "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+    font-family: var(--ifm-font-family-base, system-ui, sans-serif);
     font-size: 13px;
     line-height: 1.55;
     text-align: left;
@@ -345,7 +345,7 @@
     height: 30px;
     padding: 0;
     color: #56718a;
-    font-family: "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+    font-family: var(--ifm-font-family-base, system-ui, sans-serif);
     background: transparent;
     border: 0;
     cursor: pointer;
@@ -421,7 +421,7 @@
     height: 19px;
     padding: 0;
     color: #607d92;
-    font: 600 15px/1 sans-serif;
+    font: 600 15px/1 var(--ifm-font-family-base, system-ui, sans-serif);
     background: rgba(250, 253, 255, .96);
     border: 1px solid rgba(91, 165, 233, .34);
     border-radius: 50%;
@@ -518,7 +518,7 @@
     height: 38px;
     padding: 0 11px;
     color: #fff;
-    font: 700 12px/1 "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+    font: 700 12px/1 var(--ifm-font-family-base, system-ui, sans-serif);
     white-space: nowrap;
     background: linear-gradient(145deg, #35a4ff, var(--waifu-accent-strong));
     border: 0;

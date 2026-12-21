@@ -22,8 +22,7 @@ const StyledButton = styled.button`
   );
   box-shadow: 0px 0px 32px rgba(0, 105, 165, 0.35);
   border-radius: 7px;
-  font-family: 'Yuanti SC', 'Youyuan', 'You Yuan', '幼圆', 'PingFang SC',
-    'Microsoft Yahei', Helvetica, sans-serif;
+  font-family: var(--ifm-font-family-base);
 
   :hover {
     color: white;

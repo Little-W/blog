@@ -1228,7 +1228,7 @@ body{cursor: url(/custom/default.cur),default;}
     line-height: 1;
     font-weight: normal;
     font-style: normal;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--ifm-font-family-base, system-ui, sans-serif);
     word-break: initial;
     width: 100%;
     height: 0;
@@ -1367,7 +1367,7 @@ body{cursor: url(/custom/default.cur),default;}
     color: #fff;
     background-color: #000;
     font-size: 18px;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--ifm-font-family-base, system-ui, sans-serif);
     text-align: center;
     width: 300px;
     height: 150px;
@@ -1479,7 +1479,7 @@ body{cursor: url(/custom/default.cur),default;}
     display: block;
     padding: 0;
     margin: 0;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--ifm-font-family-base, system-ui, sans-serif);
     overflow: auto;
   }
   
@@ -1784,7 +1784,7 @@ body{cursor: url(/custom/default.cur),default;}
     border-radius: 0.3em;
     color: #000;
     float: right;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--ifm-font-family-base, system-ui, sans-serif);
     font-size: 1em;
     padding: 6px 8px 8px 8px;
     pointer-events: none;
@@ -2006,7 +2006,7 @@ body{cursor: url(/custom/default.cur),default;}
     border-radius: 0.3em;
     color: #000;
     float: right;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--ifm-font-family-base, system-ui, sans-serif);
     font-size: 1em;
     padding: 6px 8px 8px 8px;
     pointer-events: none;
@@ -2255,7 +2255,7 @@ body{cursor: url(/custom/default.cur),default;}
   .vjs-error .vjs-error-display:before {
     color: #fff;
     content: "X";
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--ifm-font-family-base, system-ui, sans-serif);
     font-size: 4em;
     left: 0;
     line-height: 1;

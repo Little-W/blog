@@ -12,6 +12,7 @@ type Props = {
 export default function ArticleFigure({src, alt, caption, line}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [enlarged, setEnlarged] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
 
   function viewImage(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -40,15 +41,26 @@ export default function ArticleFigure({src, alt, caption, line}: Props) {
         ref={dialog}
         className={styles.imageDialog}
         aria-label={alt || '查看图片'}
-        onClose={() => setOpen(false)}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
+        onClose={() => {
+          setOpen(false);
+          setEnlarged(false);
         }}>
-        <header>
+        <header className={styles.imageActions}>
+          <button type="button" onClick={() => setEnlarged((value) => !value)}>
+            {enlarged ? '适合屏幕' : '放大'}
+          </button>
           <a href={src} target="_blank" rel="noreferrer">查看原图</a>
           <button type="button" onClick={() => dialog.current?.close()}>关闭</button>
         </header>
-        {open && <img src={src} alt={alt} />}
+        {open && (
+          <div
+            className={`${styles.imageViewport}${enlarged ? ` ${styles.imageEnlarged}` : ''}`}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) dialog.current?.close();
+            }}>
+            <img src={src} alt={alt} />
+          </div>
+        )}
       </dialog>
       {caption && <figcaption>{caption}</figcaption>}
     </figure>

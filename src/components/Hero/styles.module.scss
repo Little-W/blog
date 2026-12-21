@@ -180,7 +180,7 @@ html[data-theme='dark'] .bloghome__intro > p {
   background: linear-gradient( 90deg, var(--ifm-color-primary) 11.3%, var(--ifm-color-primary-light) 161.54% );
   box-shadow: rgb(39 119 164 / 50%) 0 0 32px;
   border-radius: 7px;
-  font-family: "Yuanti SC", Youyuan, "You Yuan", "幼圆", "PingFang SC", "Microsoft Yahei", Helvetica, sans-serif;
+  font-family: var(--ifm-font-family-base);
 
   &:hover {
     text-decoration: none;

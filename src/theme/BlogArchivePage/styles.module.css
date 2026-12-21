@@ -114,8 +114,7 @@
   position: relative;
   color: var(--hty-secondary-text-color);
 
-  font-family: 'Source Code Pro', Consolas, Monaco, SFMono-Regular,
-    'Ubuntu Mono', Menlo, monospace;
+  font-family: var(--ifm-font-family-monospace);
 }
 
 .archiveItem a > span:hover {

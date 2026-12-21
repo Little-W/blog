@@ -1,8 +1,6 @@
 .title,
 .body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
-    "Noto Sans SC", sans-serif;
+  font-family: var(--ifm-font-family-base);
   line-break: strict;
   overflow-wrap: anywhere;
 }
@@ -22,8 +20,6 @@
   --article-code-text: #17476e;
   --article-code-background: #edf3f8;
   --article-selection: #c9e5fa;
-  --article-monospace: ui-monospace, "SFMono-Regular", Consolas,
-    "Liberation Mono", "Noto Sans Mono CJK SC", monospace;
 
   min-width: 0;
   max-width: 50rem;
@@ -116,7 +112,7 @@
 }
 
 .body code {
-  font-family: var(--article-monospace);
+  font-family: var(--ifm-font-family-monospace);
   letter-spacing: normal;
 }
 
@@ -143,7 +139,7 @@
 
 .body :global(.theme-code-block) pre {
   max-width: 100%;
-  font-family: var(--article-monospace);
+  font-family: var(--ifm-font-family-monospace);
   font-size: var(--ifm-code-font-size);
   line-height: 1.65;
   overflow-wrap: normal;
@@ -206,45 +202,81 @@
 }
 
 .imageDialog {
-  width: fit-content;
-  max-width: calc(100% - 1.5rem);
-  max-height: calc(100% - 1.5rem);
-  padding: 0.75rem;
-  border: 1px solid var(--article-rule);
-  border-radius: 12px;
-  background: var(--ifm-background-surface-color, #fff);
-  color: inherit;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  overflow: hidden;
 }
 
 .imageDialog::backdrop {
-  background: rgb(7 17 31 / 75%);
+  background: rgb(0 0 0 / 78%);
 }
 
-.imageDialog header {
+.imageActions {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  right: 0.75rem;
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 0.75rem;
+  gap: 0.4rem;
   font-size: 0.875rem;
 }
 
-.imageDialog button {
-  padding: 0.25rem 0.65rem;
-  border: 1px solid var(--article-rule);
+.imageActions :is(a, button) {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 36%);
   border-radius: 6px;
-  background: var(--article-code-background);
+  background: rgb(20 20 20 / 85%);
   color: inherit;
   cursor: pointer;
   font: inherit;
 }
 
-.imageDialog img {
-  display: block;
-  max-height: 78vh;
-  margin-inline: auto;
+.imageDialog .imageActions a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.imageActions :is(a, button):hover {
+  background: #343434;
+}
+
+.imageViewport {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 3.5rem clamp(0.625rem, 2vw, 2rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.imageViewport img {
+  max-height: 100%;
+  place-self: center;
   background: #fff;
   object-fit: contain;
+}
+
+.imageEnlarged img {
+  min-width: 150%;
+  max-width: none;
+  max-height: none;
+  place-self: safe center;
+}
+
+:global(html):has(.imageDialog[open]) {
+  overflow: hidden;
 }
 
 :global(body):has(.body) > :global(:is(#canvas_sakura, #paopao, canvas.fireworks)) {
