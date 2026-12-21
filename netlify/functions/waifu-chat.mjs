@@ -1,4 +1,4 @@
-import {getStore} from '@netlify/blobs';
+import {githubStore} from '../lib/github-store.mjs';
 import {createHash, createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
 import musicHandler from './music.mjs';
 
@@ -2266,7 +2266,9 @@ function decodeOwnerSession(value) {
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
   let session;
   try { session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch { return null; }
-  const expectedRepository = `${process.env.GITHUB_REPO_OWNER?.trim() || 'Little-W'}/${process.env.GITHUB_REPO_NAME?.trim() || 'blog'}`;
+  const expectedRepository = process.env.BLOG_STATIC_DATA || process.env.NETLIFY === 'true' || process.env.CONTEXT === 'production'
+    ? 'Little-W/blog_data'
+    : `${process.env.GITHUB_REPO_OWNER?.trim() || 'Little-W'}/${process.env.GITHUB_REPO_NAME?.trim() || 'blog'}`;
   if (
     !Number.isInteger(session?.userId) ||
     session.userId <= 0 ||
@@ -2285,9 +2287,9 @@ function ownerSession(request) {
 }
 
 function memoryStore() {
-  // 单元测试可注入内存 Store；生产环境始终使用站点级 Netlify Blob。
+  // 单元测试可注入内存 Store；生产环境使用私有 GitHub 数据仓库。
   if (globalThis.__YUSEN_WAIFU_MEMORY_STORE__) return globalThis.__YUSEN_WAIFU_MEMORY_STORE__;
-  return getStore({name: MEMORY_STORE_NAME, consistency: 'strong'});
+  return githubStore(MEMORY_STORE_NAME);
 }
 
 function ownerMemoryKey(session) {

@@ -153,6 +153,9 @@ function requiredEnvironment(name, minimumLength = 1) {
 }
 
 function repositoryConfig() {
+  if (process.env.BLOG_STATIC_DATA || process.env.NETLIFY === 'true' || process.env.CONTEXT === 'production') {
+    return {owner: 'Little-W', repo: 'blog_data', branch: 'main'};
+  }
   return {
     owner: process.env.GITHUB_REPO_OWNER?.trim() || 'Little-W',
     repo: process.env.GITHUB_REPO_NAME?.trim() || 'blog',
@@ -261,7 +264,7 @@ async function githubRequest(path, {token, method = 'GET', body} = {}) {
   const response = await fetch(`${GITHUB_API}${path}`, {
     method,
     headers: {
-      ...githubHeaders(token || requiredEnvironment('GITHUB_REPO_TOKEN', 20)),
+      ...githubHeaders(token || (process.env.BLOG_STATIC_DATA?.trim() || requiredEnvironment('GITHUB_REPO_TOKEN', 20))),
       ...(body ? {'content-type': 'application/json; charset=utf-8'} : {}),
     },
     ...(body ? {body: JSON.stringify(body)} : {}),
@@ -709,6 +712,8 @@ const SEED_MARKER = `${ARTICLE_PREFIX}_seeded.json`;
 let seedPromise = null;
 
 export async function seedContentFromRepository() {
+  // GitHub is already the source of truth; no mirror needs initialising.
+  if (contentBackend() === 'github') return false;
   // 首次部署时把仓库中的 Markdown 与音乐表导入 Blob；图片按请求惰性同步。
   if (seedPromise) return seedPromise;
   seedPromise = (async () => {
@@ -750,6 +755,10 @@ export async function seedContentFromRepository() {
 }
 
 export async function syncRepositoryContentToBlob({force = false} = {}) {
+  if (contentBackend() === 'github') {
+    const snapshot = await repoSnapshot({fresh: true});
+    return {skipped: true, headSha: snapshot.headSha, backend: 'github'};
+  }
   if (repositorySyncPromise) return repositorySyncPromise;
   repositorySyncPromise = (async () => {
     let snapshot = await repoSnapshot({fresh: true});

@@ -1,4 +1,4 @@
-import { getStore } from '@netlify/blobs';
+import { githubStore } from '../lib/github-store.mjs';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { ALLOWED_MV_PAGES } from './catalog.mjs';
 
@@ -86,7 +86,7 @@ function decrypt(value) {
 }
 
 function stateStore() {
-  return getStore('bili-parser-state');
+  return githubStore('bili-parser-state');
 }
 
 async function loadState(key) {
@@ -101,7 +101,7 @@ async function loadState(key) {
     }
     return value;
   } catch {
-    await store.delete(key);
+    // 密钥配置错误时不能删除已有会话，否则恢复原密钥后也无法读取。
     return null;
   }
 }

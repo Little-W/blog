@@ -1,10 +1,10 @@
 import {mkdir, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
-import {getStore} from '@netlify/blobs';
+import {githubStore} from './github-store.mjs';
 
-// 站点内容（文章与音乐数据表）统一存放于 Netlify Blobs。
-// 本地开发缺少 Blob 上下文时自动回退到文件目录，便于离线模拟读写。
+// 站点内容在生产环境存放于私有 GitHub 数据仓库。
+// 本地开发使用文件目录，便于离线模拟读写。
 export const CONTENT_STORE_NAME = 'site-content';
 export const ARTICLE_PREFIX = 'content/';
 export const ASSET_PREFIX = 'assets/';
@@ -91,16 +91,24 @@ let resolved = null;
 
 function backend() {
   if (resolved) return resolved;
-  try {
-    resolved = {kind: 'blobs', store: getStore({name: CONTENT_STORE_NAME})};
-  } catch {
-    resolved = {kind: 'local', store: new LocalFsStore(localDir())};
-  }
+  resolved = process.env.BLOG_STATIC_DATA || process.env.NETLIFY === 'true' || process.env.CONTEXT === 'production'
+    ? {kind: 'github', store: githubStore(CONTENT_STORE_NAME)}
+    : {kind: 'local', store: new LocalFsStore(localDir())};
   return resolved;
 }
 
 export function contentBackend() {
   return backend().kind;
+}
+
+export async function contentArticleRevision() {
+  const {kind, store} = backend();
+  return kind === 'github' ? store.articleRevision() : null;
+}
+
+export async function contentMusicRevision() {
+  const {kind, store} = backend();
+  return kind === 'github' ? store.musicRevision() : null;
 }
 
 function isMissing(error) {
@@ -111,8 +119,10 @@ function isMissing(error) {
 
 export async function readContent(key, {type = 'text'} = {}) {
   const {kind, store} = backend();
+  // GitHubStore already returns null for a missing file. Repository/authentication
+  // failures must not be mistaken for an empty store.
+  if (kind === 'github') return store.get(key, {type});
   try {
-    if (kind === 'blobs') return await store.get(key, {type, consistency: 'strong'});
     const raw = await store.get(key, {type});
     if (raw == null) return null;
     return raw;
@@ -127,7 +137,7 @@ export async function writeContent(key, value, {metadata} = {}) {
   const normalized = value instanceof Uint8Array
     ? value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength)
     : value;
-  if (kind === 'blobs') {
+  if (kind === 'github') {
     const result = await store.set(key, normalized, metadata ? {metadata} : undefined);
     return result?.etag || null;
   }
@@ -137,7 +147,7 @@ export async function writeContent(key, value, {metadata} = {}) {
 
 export async function deleteContent(key) {
   const {kind, store} = backend();
-  if (kind === 'blobs') {
+  if (kind === 'github') {
     await store.delete(key);
     return;
   }
@@ -146,7 +156,7 @@ export async function deleteContent(key) {
 
 export async function listContent(prefix = '') {
   const {kind, store} = backend();
-  if (kind === 'blobs') {
+  if (kind === 'github') {
     const {blobs} = await store.list({prefix});
     return blobs.map((blob) => blob.key);
   }
@@ -155,11 +165,8 @@ export async function listContent(prefix = '') {
 
 export async function contentMetadata(key) {
   const {kind, store} = backend();
+  if (kind === 'github') return store.getMetadata(key);
   try {
-    if (kind === 'blobs') {
-      const result = await store.getMetadata(key, {consistency: 'strong'});
-      return result ? {etag: result.etag || null, metadata: result.metadata || {}} : null;
-    }
     return await store.getMetadata(key);
   } catch (error) {
     if (isMissing(error)) return null;

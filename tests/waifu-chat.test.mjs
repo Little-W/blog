@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
 import handler, {
@@ -170,6 +173,20 @@ function installModelMock(log) {
 }
 
 test('waifu chat persistence and role prompts', async (t) => {
+  // Keep the music API's local store isolated from the developer's real library.
+  const originalContentDir = process.env.LOCAL_CONTENT_DIR;
+  const fixtureDir = await mkdtemp(path.join(os.tmpdir(), 'waifu-music-fixtures-'));
+  process.env.LOCAL_CONTENT_DIR = fixtureDir;
+  await mkdir(path.join(fixtureDir, 'music'), {recursive: true});
+  for (const name of ['music_hq', 'music_tag']) {
+    const response = musicDatasetResponse(`/data/${name}.0.jsonl`);
+    await writeFile(path.join(fixtureDir, 'music', `${name}.0.jsonl`), await response.text());
+  }
+  t.after(async () => {
+    if (originalContentDir === undefined) delete process.env.LOCAL_CONTENT_DIR;
+    else process.env.LOCAL_CONTENT_DIR = originalContentDir;
+    await rm(fixtureDir, {recursive: true, force: true});
+  });
   process.env.SILICONFLOW_API_KEY = 'test-key';
   process.env.GITHUB_SESSION_SECRET = 'test-secret-with-at-least-thirty-two-characters';
   process.env.GITHUB_REPO_OWNER = 'Little-W';

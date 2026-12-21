@@ -3,6 +3,7 @@ import {randomInt} from 'node:crypto';
 import {
   MUSIC_PREFIX,
   MUSIC_REVISION_KEY,
+  contentMusicRevision,
   readContent,
   writeContent,
 } from '../lib/content-store.mjs';
@@ -32,16 +33,21 @@ function deployRevision() {
 }
 
 let revisionCache = {value: null, expiresAt: 0};
+let revisionPromise = null;
 
 async function dataRevision() {
-  // 数据表写入 Blob 时会同步更新版本记录，前端据此判断是否刷新缓存。
+  // 控制台保存数据表时同步更新版本记录，前端据此判断是否刷新缓存。
   if (revisionCache.expiresAt > Date.now()) return revisionCache.value;
-  const stored = await readContent(MUSIC_REVISION_KEY, {type: 'json'}).catch(() => null);
-  const revision = stored && typeof stored.revision === 'string' && stored.revision.trim()
-    ? stored.revision.trim()
-    : deployRevision();
-  revisionCache = {value: revision, expiresAt: Date.now() + 5000};
-  return revision;
+  if (!revisionPromise) revisionPromise = (async () => {
+    // 直接修改仓库中的音乐表也必须使浏览器和函数缓存失效。
+    const repositoryRevision = await contentMusicRevision();
+    const stored = repositoryRevision ? null : await readContent(MUSIC_REVISION_KEY, {type: 'json'}).catch(() => null);
+    const revision = repositoryRevision || (stored && typeof stored.revision === 'string' && stored.revision.trim()
+      ? stored.revision.trim() : deployRevision());
+    revisionCache = {value: revision, expiresAt: Date.now() + 5000};
+    return revision;
+  })().finally(() => { revisionPromise = null; });
+  return revisionPromise;
 }
 
 export const config = {
@@ -77,7 +83,7 @@ async function loadDataset(request, name) {
   const revision = await dataRevision();
   const cached = datasetCache.get(name);
   if (cached && cached.revision === revision && cached.expiresAt > Date.now()) return cached.records;
-  // Blob 是运行时数据源；仅本地离线开发会从静态种子回退。
+  // 私有数据仓库是运行时数据源；仅本地离线开发会从静态种子回退。
   let stored = await readContent(datasetKey(name)).catch(() => null);
   if (typeof stored !== 'string' && (process.env.NETLIFY === 'true' || process.env.CONTEXT === 'production')) {
     stored = await syncMusicDatasetFromRepository(name);
@@ -99,10 +105,10 @@ async function loadDataset(request, name) {
   }
   const host = new URL(request.url).hostname;
   if (process.env.NETLIFY === 'true' || process.env.CONTEXT === 'production') {
-    throw new Error(`Blob 中尚未初始化音乐数据表 ${name}。`);
+    throw new Error(`数据仓库中尚未初始化音乐数据表 ${name}。`);
   }
   if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) {
-    throw new Error(`Blob 中尚未初始化音乐数据表 ${name}。`);
+    throw new Error(`数据仓库中尚未初始化音乐数据表 ${name}。`);
   }
   const source = new URL(`/data/${name}.0.jsonl`, request.url);
   source.searchParams.set('revision', deployRevision());
@@ -114,7 +120,7 @@ async function loadDataset(request, name) {
   const text = await response.text();
   const records = parseJsonl(text);
   await writeContent(datasetKey(name), text).catch((error) => {
-    console.warn(`[music-api] 无法把初始 ${name} 导入 Blob：${error instanceof Error ? error.message : String(error)}`);
+    console.warn(`[music-api] 无法保存初始 ${name}：${error instanceof Error ? error.message : String(error)}`);
   });
   datasetCache.set(name, {records, revision, expiresAt: Date.now() + DATASET_CACHE_TTL_MS});
   return records;

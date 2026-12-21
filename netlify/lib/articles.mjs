@@ -1,6 +1,8 @@
 import {
   ARTICLE_INDEX_KEY,
   ARTICLE_PREFIX,
+  contentArticleRevision,
+  contentBackend,
   contentMetadata,
   listContent,
   readContent,
@@ -91,12 +93,16 @@ export function ensureTitleFrontMatter(content, path) {
 
 export async function readArticleIndex() {
   const stored = await readContent(ARTICLE_INDEX_KEY, {type: 'json'}).catch(() => null);
-  if (stored && Array.isArray(stored.articles)) return stored;
+  if (stored && Array.isArray(stored.articles)) {
+    const currentRevision = await contentArticleRevision();
+    if (!currentRevision || currentRevision === stored.sourceRevision) return stored;
+  }
   return null;
 }
 
 export async function writeArticleIndex(articles) {
-  const payload = {articles, updatedAt: new Date().toISOString()};
+  const sourceRevision = await contentArticleRevision();
+  const payload = {articles, updatedAt: new Date().toISOString(), ...(sourceRevision ? {sourceRevision} : {})};
   await writeContent(ARTICLE_INDEX_KEY, JSON.stringify(payload, null, 2), {
     metadata: {updatedAt: payload.updatedAt},
   });
@@ -106,13 +112,22 @@ export async function writeArticleIndex(articles) {
 export async function buildArticleIndex() {
   const keys = (await listContent(ARTICLE_PREFIX))
     .filter((key) => key.startsWith(ARTICLE_PREFIX) && !key.endsWith('/_index.json') && key !== ARTICLE_INDEX_KEY);
-  const articles = [];
-  for (const key of keys) {
-    const content = await readContent(key);
-    if (typeof content !== 'string') continue;
-    const meta = await contentMetadata(key);
-    articles.push(articleSummary(key.slice(ARTICLE_PREFIX.length), content, meta?.metadata?.updatedAt || null));
-  }
+  const results = new Array(keys.length);
+  let next = 0;
+  await Promise.all(Array.from({length: Math.min(4, keys.length)}, async () => {
+    while (next < keys.length) {
+      const index = next++;
+      const key = keys[index];
+      const [content, meta] = await Promise.all([
+        readContent(key),
+        contentBackend() === 'github' ? null : contentMetadata(key),
+      ]);
+      if (typeof content === 'string') {
+        results[index] = articleSummary(key.slice(ARTICLE_PREFIX.length), content, meta?.metadata?.updatedAt || null);
+      }
+    }
+  }));
+  const articles = results.filter(Boolean);
   articles.sort((left, right) => left.path.localeCompare(right.path, 'zh-CN'));
   return writeArticleIndex(articles);
 }
