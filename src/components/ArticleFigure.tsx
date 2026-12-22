@@ -1,5 +1,6 @@
 import React, {useRef, useState} from 'react';
 
+import ArticleImagePreview from './ArticleImagePreview';
 import styles from './ArticleTypography.module.css';
 
 type Props = {
@@ -11,8 +12,8 @@ type Props = {
 
 export default function ArticleFigure({src, alt, caption, line}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLAnchorElement>(null);
   const [open, setOpen] = useState(false);
-  const [enlarged, setEnlarged] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
 
   function viewImage(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -28,11 +29,13 @@ export default function ArticleFigure({src, alt, caption, line}: Props) {
         <span className={styles.imageUnavailable}>{alt ? `${alt}（图片暂时无法加载）` : '图片暂时无法加载'}</span>
       ) : (
         <a
+          ref={trigger}
           className={styles.imageLink}
           href={src}
           target="_blank"
           rel="noreferrer"
           aria-label={alt ? `查看图片 ${alt}` : '查看图片'}
+          aria-haspopup="dialog"
           onClick={viewImage}>
           <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setUnavailable(true)} />
         </a>
@@ -43,24 +46,9 @@ export default function ArticleFigure({src, alt, caption, line}: Props) {
         aria-label={alt || '查看图片'}
         onClose={() => {
           setOpen(false);
-          setEnlarged(false);
+          trigger.current?.focus({preventScroll: true});
         }}>
-        <header className={styles.imageActions}>
-          <button type="button" onClick={() => setEnlarged((value) => !value)}>
-            {enlarged ? '适合屏幕' : '放大'}
-          </button>
-          <a href={src} target="_blank" rel="noreferrer">查看原图</a>
-          <button type="button" onClick={() => dialog.current?.close()}>关闭</button>
-        </header>
-        {open && (
-          <div
-            className={`${styles.imageViewport}${enlarged ? ` ${styles.imageEnlarged}` : ''}`}
-            onClick={(event) => {
-              if (event.target === event.currentTarget) dialog.current?.close();
-            }}>
-            <img src={src} alt={alt} />
-          </div>
-        )}
+        {open && <ArticleImagePreview src={src} alt={alt} onClose={() => dialog.current?.close()} />}
       </dialog>
       {caption && <figcaption>{caption}</figcaption>}
     </figure>
