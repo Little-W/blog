@@ -1,5 +1,6 @@
 import React, {useMemo} from 'react';
 import Link from '@docusaurus/Link';
+import Admonition from '@theme/Admonition';
 import CodeBlock from '@theme/CodeBlock';
 import Heading from '@theme/Heading';
 import MDXUl from '@theme/MDXComponents/Ul';
@@ -42,6 +43,51 @@ const LINE_TAGS = new Set([
 ]);
 
 const TABLE_DELIMITER = /^\s*:?-{2,}:?\s*$/;
+const ADMONITIONS = {
+  note: {theme: 'note', label: '说明'},
+  secondary: {theme: 'note', label: '说明'},
+  info: {theme: 'info', label: '信息'},
+  tip: {theme: 'tip', label: '提示'},
+  success: {theme: 'tip', label: '成功'},
+  important: {theme: 'info', label: '重要'},
+  caution: {theme: 'caution', label: '注意'},
+  warning: {theme: 'caution', label: '警告'},
+  danger: {theme: 'danger', label: '危险'},
+} as const;
+type AdmonitionKind = keyof typeof ADMONITIONS;
+const ADMONITION_START = /^ {0,3}(:{3,})(note|secondary|info|tip|success|important|caution|warning|danger)(?=\s|\[|$)(.*)$/;
+const ADMONITION_END = /^ {0,3}(:{3,})\s*$/;
+const CODE_FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+
+function closesFence(marker: string, match: RegExpExecArray | null): boolean {
+  return !!match && match[1][0] === marker[0] && match[1].length >= marker.length && !match[2].trim();
+}
+
+function findAdmonitionEnd(lines: string[], start: number, length: number): number {
+  const levels = [length];
+  let fence = '';
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    const code = CODE_FENCE.exec(line);
+    if (fence) {
+      if (closesFence(fence, code)) fence = '';
+      continue;
+    }
+    if (code) {
+      fence = code[1];
+      continue;
+    }
+    const level = levels[levels.length - 1];
+    const opening = ADMONITION_START.exec(line)?.[1].length;
+    if (opening && opening < level) {
+      levels.push(opening);
+    } else if (ADMONITION_END.exec(line)?.[1].length === level) {
+      levels.pop();
+      if (!levels.length) return index;
+    }
+  }
+  return -1;
+}
 
 export type FrontMatterEntry = {key: string; value: string};
 export type FrontMatterSplit = {entries: FrontMatterEntry[]; body: string};
@@ -389,40 +435,46 @@ function splitTableRow(line: string): string[] {
 
 type Segment =
   | {type: 'markdown'; text: string; start: number}
-  | {type: 'table'; header: string[]; rows: string[][]; start: number};
+  | {type: 'table'; header: string[]; rows: string[][]; start: number}
+  | {type: 'admonition'; kind: AdmonitionKind; title: string; segments: Segment[]; start: number};
 
-function parseSegments(source: string): Segment[] {
-  const lines = source.split('\n');
+function parseSegments(source: string, offset = 0): Segment[] {
+  const lines = source.split(/\r?\n/);
   const segments: Segment[] = [];
   let buffer: string[] = [];
   let bufferStart = 0;
-  let fenceChar = '';
-  let fenceLength = 0;
+  let fence = '';
   const flush = () => {
     if (buffer.length) {
-      segments.push({type: 'markdown', text: buffer.join('\n'), start: bufferStart});
+      segments.push({type: 'markdown', text: buffer.join('\n'), start: offset + bufferStart});
       buffer = [];
     }
   };
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     const next = lines[index + 1];
-    const fence = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (fenceChar) {
+    const code = CODE_FENCE.exec(line);
+    if (fence || code) {
       if (!buffer.length) bufferStart = index;
       buffer.push(line);
-      if (fence && fence[1][0] === fenceChar && fence[1].length >= fenceLength) {
-        fenceChar = '';
-        fenceLength = 0;
-      }
+      fence = fence ? (closesFence(fence, code) ? '' : fence) : code![1];
       continue;
     }
-    if (fence) {
-      if (!buffer.length) bufferStart = index;
-      buffer.push(line);
-      fenceChar = fence[1][0];
-      fenceLength = fence[1].length;
-      continue;
+    const admonition = ADMONITION_START.exec(line);
+    if (admonition) {
+      const end = findAdmonitionEnd(lines, index, admonition[1].length);
+      if (end !== -1) {
+        flush();
+        segments.push({
+          type: 'admonition',
+          kind: admonition[2] as AdmonitionKind,
+          title: admonition[3].trim().replace(/^\[(.*)\]$/, '$1'),
+          segments: parseSegments(lines.slice(index + 1, end).join('\n'), offset + index + 1),
+          start: offset + index,
+        });
+        index = end;
+        continue;
+      }
     }
     if (
       !/^(?: {4,}|\t)/.test(line) &&
@@ -438,13 +490,14 @@ function parseSegments(source: string): Segment[] {
       const header = splitTableRow(line);
       const rows: string[][] = [];
       let cursor = index + 2;
-      while (cursor < lines.length && lines[cursor].includes('|') && lines[cursor].trim() !== '' && !/^(?: {4,}|\t)/.test(lines[cursor])) {
+      while (cursor < lines.length && lines[cursor].includes('|') && lines[cursor].trim() !== ''
+        && !/^(?: {4,}|\t)/.test(lines[cursor]) && !ADMONITION_START.test(lines[cursor])) {
         const row = splitTableRow(lines[cursor]);
         if (row.length !== header.length) break;
         rows.push(row);
         cursor += 1;
       }
-      segments.push({type: 'table', header, rows, start: index});
+      segments.push({type: 'table', header, rows, start: offset + index});
       index = cursor - 1;
       continue;
     }
@@ -482,37 +535,52 @@ type MarkdownPreviewProps = {
   articleTitle?: string;
 };
 
+function renderSegments(segments: Segment[], context: RenderContext, articleTitle?: string): React.ReactNode {
+  return segments.map((segment, index) => {
+    const offset = context.offset + segment.start;
+    if (segment.type === 'markdown') {
+      return (
+        <React.Fragment key={index}>
+          {renderMarkdown(segment.text, offset, context, index === 0 ? articleTitle : undefined)}
+        </React.Fragment>
+      );
+    }
+    const line = offset + 1;
+    if (segment.type === 'admonition') {
+      const {theme, label} = ADMONITIONS[segment.kind];
+      return (
+        <div key={index} data-line={line}>
+          <Admonition type={theme} title={segment.title ? renderInline(segment.title, line, context) : label}>
+            {renderSegments(segment.segments, context)}
+          </Admonition>
+        </div>
+      );
+    }
+    return (
+      <table key={index} className={context.siteStyles ? undefined : styles.previewTable} data-line={line}>
+        <thead>
+          <tr data-line={line}>{segment.header.map((cell, cellIndex) => <th key={cellIndex} data-line={line}>{renderInline(cell, line, context)}</th>)}</tr>
+        </thead>
+        <tbody>
+          {segment.rows.map((row, rowIndex) => {
+            const rowLine = line + rowIndex + 2;
+            return (
+              <tr key={rowIndex} data-line={rowLine}>{row.map((cell, cellIndex) => <td key={cellIndex} data-line={rowLine}>{renderInline(cell, rowLine, context)}</td>)}</tr>
+            );
+          })}
+        </tbody>
+      </table>
+    );
+  });
+}
+
 export function MarkdownPreview({source, className, lineOffset = 0, sourcePath, siteStyles = false, articleTitle}: MarkdownPreviewProps) {
   const segments = useMemo(() => parseSegments(source), [source]);
   const slugger = siteStyles ? new GithubSlugger() : undefined;
-  const context: RenderContext = {offset: 0, sourcePath, siteStyles, slugger};
+  const context: RenderContext = {offset: lineOffset, sourcePath, siteStyles, slugger};
   return (
     <div className={`${siteStyles ? articleStyles.body : styles.markdownPreview}${className ? ` ${className}` : ''}`}>
-      {segments.map((segment, index) => {
-        if (segment.type === 'table') {
-          const tableLine = lineOffset + segment.start + 1;
-          return (
-            <table key={index} className={siteStyles ? undefined : styles.previewTable} data-line={tableLine}>
-              <thead>
-                <tr data-line={tableLine}>{segment.header.map((cell, cellIndex) => <th key={cellIndex} data-line={tableLine}>{renderInline(cell, tableLine, context)}</th>)}</tr>
-              </thead>
-              <tbody>
-                {segment.rows.map((row, rowIndex) => {
-                  const rowLine = tableLine + rowIndex + 1;
-                  return (
-                    <tr key={rowIndex} data-line={rowLine}>{row.map((cell, cellIndex) => <td key={cellIndex} data-line={rowLine}>{renderInline(cell, rowLine, context)}</td>)}</tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          );
-        }
-        return (
-          <React.Fragment key={index}>
-            {renderMarkdown(segment.text, lineOffset + segment.start, context, index === 0 ? articleTitle : undefined)}
-          </React.Fragment>
-        );
-      })}
+      {renderSegments(segments, context, articleTitle)}
     </div>
   );
 }

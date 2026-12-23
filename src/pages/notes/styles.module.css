@@ -3,6 +3,32 @@
   margin: 2rem auto 4rem;
 }
 
+.backToTop {
+  position: fixed;
+  z-index: calc(var(--ifm-z-index-fixed) - 1);
+  left: calc(100vw - max(1rem, env(safe-area-inset-right)) - 2.75rem);
+  top: calc(100vh - max(1rem, env(safe-area-inset-bottom)) - 2.75rem);
+  top: calc(100dvh - max(1rem, env(safe-area-inset-bottom)) - 2.75rem);
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 50%;
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-color-emphasis-900);
+  box-shadow: var(--ifm-global-shadow-lw);
+  cursor: pointer;
+  font: 600 1.25rem/1 var(--ifm-font-family-base);
+}
+
+.backToTop:hover,
+.backToTop:focus-visible {
+  color: var(--ifm-color-primary);
+  border-color: currentColor;
+}
+
 .listToggle,
 .refreshButton {
   display: inline-flex;

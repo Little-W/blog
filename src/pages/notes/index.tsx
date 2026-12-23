@@ -1,7 +1,8 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import Layout from '@theme/Layout';
 import {Icon} from '@iconify/react';
 import {useHistory, useLocation} from '@docusaurus/router';
+import {useScrollPosition} from '@docusaurus/theme-common/internal';
 import {articleUrl, resolveRequestedPath} from '@site/src/utils/article-routes.mjs';
 
 import MarkdownPreview, {splitFrontMatter} from '@site/src/components/admin/MarkdownPreview';
@@ -33,6 +34,23 @@ function formatDate(value: string | null): string {
   return date.toLocaleDateString('zh-CN', {year: 'numeric', month: '2-digit', day: '2-digit'});
 }
 
+function NotesBackToTop() {
+  const [shown, setShown] = useState(false);
+  useScrollPosition(({scrollY}) => setShown(scrollY > 360));
+  if (!shown) return null;
+
+  const scrollToTop = () => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top: 0, behavior: reduceMotion ? 'instant' : 'smooth'});
+  };
+
+  return (
+    <button type="button" className={styles.backToTop} aria-label="返回顶部" title="返回顶部" onClick={scrollToTop}>
+      <span aria-hidden="true">↑</span>
+    </button>
+  );
+}
+
 export default function NotesPage() {
   const location = useLocation();
   const history = useHistory();
@@ -43,6 +61,7 @@ export default function NotesPage() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('');
   const [listOpen, setListOpen] = useState(false);
+  const previousArticle = useRef('');
   const requested = new URLSearchParams(location.search).get('path') || '';
   const selected = resolveRequestedPath(articles, requested) || (!requested ? articles[0]?.path : '') || '';
   const body = useMemo(() => file?.path === selected ? splitFrontMatter(file.content).body : null, [file, selected]);
@@ -89,13 +108,20 @@ export default function NotesPage() {
   }, [selected, articles]);
 
   useEffect(() => {
-    if (body === null || !location.hash) return;
+    if (previousArticle.current && selected !== previousArticle.current && selected && !location.hash) {
+      window.scrollTo({top: 0, behavior: 'instant'});
+    }
+    previousArticle.current = selected;
+  }, [selected, location.hash]);
+
+  useEffect(() => {
+    if (body === null || loadingArticle || !location.hash) return;
     try {
       document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
     } catch {
       // Ignore malformed percent escapes in the fragment.
     }
-  }, [body, location.hash]);
+  }, [body, loadingArticle, location.hash, selected]);
 
   const openArticle = (path: string) => {
     setListOpen(false);
@@ -210,6 +236,7 @@ export default function NotesPage() {
             )}
           </article>
         </div>
+        <NotesBackToTop />
       </main>
     </Layout>
   );
