@@ -24,8 +24,12 @@ html[data-theme='dark'] {
 }
 
 .navbar {
-  background: linear-gradient(110deg, var(--site-surface) 50%, var(--site-tint));
-  box-shadow: 0 1px var(--site-border), var(--site-shadow);
+  background: #fff;
+  box-shadow: 0 1px var(--site-border);
+}
+
+html[data-theme='dark'] .navbar {
+  background: var(--site-surface);
 }
 
 .navbar .navbar__title {

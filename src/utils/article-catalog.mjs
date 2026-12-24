@@ -3,6 +3,13 @@ export const STUDY_TAGS_URL = '/docs/tags?scope=notes';
 
 const collator = new Intl.Collator('zh-CN', {numeric: true});
 
+export function homeArticles(articles) {
+  const timestamp = (article) => Date.parse(article.updatedAt) || 0;
+  return (articles || [])
+    .filter(({path}) => !/^docs\/gallery(?:\/|$)/i.test(path) && !/(?:^|\/)(?:index|readme)\.mdx?$/i.test(path))
+    .sort((a, b) => timestamp(b) - timestamp(a));
+}
+
 export function inSection(path, section) {
   return !section || path.startsWith(section + '/');
 }

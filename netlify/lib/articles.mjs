@@ -49,12 +49,60 @@ function firstHeading(body) {
   return match ? match[1].trim() : '';
 }
 
+function previewText(text) {
+  return text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\](?:\([^)]*\)|\[[^\]]*\])/g, '$1')
+    .replace(/<rp>.*?<\/rp>/gi, '')
+    .replace(/<rt>([^<]+)<\/rt>/gi, '（$1）')
+    .replace(/<\/?[a-z][^>]*>|`([^`]+)`/gi, (_, code) => code || '')
+    .replace(/(\*\*|__|~~)(.+?)\1/g, '$2')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function articleExcerpt(body, data) {
+  const description = previewText(data.description || data.summary || '');
+  const paragraphs = description ? [description] : [];
+  let fence = '';
+  let lines = [];
+  let total = description.length;
+  const source = body.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  for (const line of source.split(/\r?\n/).concat('')) {
+    const trimmed = line.trim();
+    if (fence) {
+      if (trimmed.startsWith(fence)) fence = '';
+      continue;
+    }
+    const marker = /^(`{3,}|~{3,}|\$\$)/.exec(trimmed)?.[0];
+    if (marker && !trimmed.slice(marker.length).endsWith(marker)) fence = marker;
+    if (!marker && trimmed && !/^(?:#{1,6}\s|:::|\||---+$|(?:import|export)\s|\[[^\]]+\]:\s)/.test(trimmed)) {
+      lines.push(trimmed.replace(/^(?:>\s*|[-*+]\s+|\d+\.\s+)/, ''));
+      continue;
+    }
+    const text = previewText(lines.join(' '));
+    lines = [];
+    if (!text || text === description || text === data.title) continue;
+    paragraphs.push(text);
+    total += text.length;
+    if (total >= 420 || paragraphs.length >= 3) break;
+  }
+  const excerpt = paragraphs.join('\n\n');
+  const prefix = Array.from(excerpt).slice(0, 420).join('');
+  if (excerpt === prefix && !/[：:]$/.test(prefix)) return prefix;
+  const sentence = prefix.match(/^[\s\S]*[。！？]/)?.[0];
+  if (sentence && sentence.length >= Math.min(180, prefix.length / 2)) return sentence;
+  return excerpt === prefix ? prefix : prefix.trimEnd() + '…';
+}
+
 export function articleSummary(path, content, updatedAt = null) {
   const {data, body} = parseFrontMatter(content);
   const fallback = path.split('/').pop().replace(/\.(md|mdx)$/i, '');
   return {
     path,
     title: data.title || firstHeading(body) || fallback,
+    excerpt: articleExcerpt(body, data),
     tags: parseTags(data.tags),
     section: path.split('/').slice(0, -1).join('/'),
     updatedAt: updatedAt || null,
@@ -94,7 +142,8 @@ export function ensureTitleFrontMatter(content, path) {
 
 export async function readArticleIndex() {
   const stored = await readContent(ARTICLE_INDEX_KEY, {type: 'json'}).catch(() => null);
-  if (stored && Array.isArray(stored.articles) && Array.isArray(stored.categories)) {
+  if (stored && Array.isArray(stored.articles) && Array.isArray(stored.categories)
+      && stored.articles.every((article) => typeof article.excerpt === 'string')) {
     const currentRevision = await contentArticleRevision();
     if (!currentRevision || currentRevision === stored.sourceRevision) return stored;
   }
@@ -126,7 +175,7 @@ export async function writeArticleIndex(articles) {
 
 export async function buildArticleIndex() {
   const keys = (await listContent(ARTICLE_PREFIX))
-    .filter((key) => key.startsWith(ARTICLE_PREFIX) && !key.endsWith('/_index.json') && key !== ARTICLE_INDEX_KEY);
+    .filter((key) => normalizeArticlePath(key.slice(ARTICLE_PREFIX.length)));
   const results = new Array(keys.length);
   let next = 0;
   await Promise.all(Array.from({length: Math.min(4, keys.length)}, async () => {

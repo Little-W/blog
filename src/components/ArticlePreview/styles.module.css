@@ -1,0 +1,129 @@
+.trigger,
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 0.35rem;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  color: var(--site-accent);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 550;
+  font-size: 0.875rem;
+}
+
+.trigger {
+  composes: site-control from global;
+  min-height: 2.25rem;
+}
+
+.close {
+  composes: site-control from global;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  color: var(--ifm-color-emphasis-800);
+}
+
+:global(html):has(.dialog[open]) {
+  overflow: hidden;
+}
+
+.dialog {
+  --preview-padding: clamp(1rem, 3vw, 1.8rem);
+  width: min(39rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-panel-radius);
+  color: var(--ifm-font-color-base);
+  background: var(--site-surface);
+  box-shadow: 0 14px 70px rgb(5 25 45 / 20%);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.dialog::backdrop {
+  background: rgb(8 22 39 / 46%);
+}
+
+.panel {
+  composes: site-reveal from global;
+  display: flex;
+  max-height: 85vh;
+  max-height: 85dvh;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  align-items: start;
+  gap: 0.6rem;
+  justify-content: space-between;
+  padding: var(--preview-padding) var(--preview-padding) 0.75rem;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: clamp(1.2rem, 3vw, 1.45rem);
+  line-height: 1.55;
+}
+
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--preview-padding) 1.15rem;
+  font-size: 1rem;
+  line-height: 1.85;
+}
+
+.body p {
+  margin: 0;
+}
+
+.body p + p,
+.tags {
+  margin-top: 0.85rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+  font-size: 0.84rem;
+  color: var(--site-accent);
+}
+
+.footer {
+  display: flex;
+  justify-content: end;
+  padding: 0.9rem var(--preview-padding);
+  border-top: 1px solid var(--site-border);
+}
+
+.read,
+.read:hover {
+  padding: 0.6rem 1rem;
+  border-radius: var(--site-radius);
+  color: var(--site-surface);
+  background: var(--site-accent);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.read span {
+  display: inline-block;
+  transition: transform var(--site-duration) var(--site-ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .read:hover span {
+    transform: translateX(3px);
+  }
+}

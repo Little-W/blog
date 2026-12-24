@@ -3,6 +3,7 @@ import React, {createContext, useCallback, useContext, useEffect, useMemo, useRe
 export type ArticleSummary = {
   path: string;
   title: string;
+  excerpt: string;
   tags: string[];
   section: string;
   updatedAt: string | null;

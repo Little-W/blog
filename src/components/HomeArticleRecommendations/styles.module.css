@@ -72,7 +72,7 @@
 .sectionName {
   overflow: hidden;
   color: var(--ifm-color-emphasis-600);
-  font-size: 0.66rem;
+  font-size: 0.8rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -97,10 +97,11 @@
   margin: 0.55rem 0 1rem;
   overflow: hidden;
   color: var(--ifm-color-emphasis-700);
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   line-height: 1.65;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
 }
 
 .cardFooter {
@@ -119,29 +120,8 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--ifm-color-primary) 9%, transparent);
   color: var(--site-accent);
-  font-size: 0.65rem;
+  font-size: 0.76rem;
   font-weight: 700;
-}
-
-.previewButton {
-  composes: site-control from global;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.4rem 0.55rem;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--site-accent);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 750;
-}
-
-.previewButton:hover {
-  background: color-mix(in srgb, var(--ifm-color-primary) 10%, transparent);
 }
 
 .loading {
@@ -154,70 +134,6 @@
 }
 
 .loading svg { animation: spin 0.9s linear infinite; }
-
-.modalBackdrop {
-  position: fixed;
-  z-index: 3000;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: rgb(6 18 32 / 62%);
-  backdrop-filter: blur(8px);
-}
-
-.previewModal {
-  position: relative;
-  width: min(600px, 100%);
-  padding: 1.6rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 20px;
-  background: var(--ifm-background-surface-color);
-  box-shadow: 0 24px 80px rgb(0 0 0 / 28%);
-}
-
-.previewModal h2 {
-  margin: 0.3rem 2.4rem 0.7rem 0;
-  color: var(--ifm-heading-color);
-  font-size: 1.35rem;
-}
-
-.previewModal p {
-  color: var(--ifm-color-emphasis-800);
-  font-size: 0.92rem;
-  line-height: 1.75;
-}
-
-.closeButton {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 50%;
-  background: var(--ifm-background-surface-color);
-  color: var(--ifm-color-emphasis-800);
-  cursor: pointer;
-}
-
-.readButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 1rem;
-  padding: 0.65rem 0.9rem;
-  border-radius: 10px;
-  background: var(--site-accent);
-  color: #fff;
-  font-size: 0.82rem;
-  font-weight: 750;
-  text-decoration: none;
-}
-
-.readButton:hover { background: var(--ifm-color-primary-darker); color: #fff; text-decoration: none; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
