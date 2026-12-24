@@ -266,6 +266,13 @@
   display: none;
 }
 
+.outline .outlineContent {
+  display: block;
+  position: static;
+  max-height: calc(100vh - var(--ifm-navbar-height) - 5rem);
+  overscroll-behavior-y: contain;
+}
+
 .outline :global(.table-of-contents) {
   padding: 0 0 0 0.5rem;
 }
@@ -328,6 +335,10 @@
 
   .outlineOpen {
     margin-top: 0.8rem;
+  }
+
+  .outline .outlineContent {
+    max-height: 48vh;
   }
 }
 

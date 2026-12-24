@@ -334,7 +334,7 @@ export default function NotesPage() {
                 <Icon icon={outlineOpen ? 'lucide:chevron-up' : 'lucide:chevron-down'} aria-hidden="true" />
               </button>
               <nav id="notes-outline" aria-label="章节跳转" className={outlineOpen ? styles.outlineOpen : styles.outlineLinks}>
-                <TOC key={selected} toc={outline} minHeadingLevel={2} maxHeadingLevel={4} />
+                <TOC key={selected} className={styles.outlineContent} toc={outline} minHeadingLevel={2} maxHeadingLevel={4} />
               </nav>
             </aside>
           )}
