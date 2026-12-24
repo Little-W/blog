@@ -1,21 +1,80 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import Layout from '@theme/Layout';
+import Link from '@docusaurus/Link';
+import TOC from '@theme/TOC';
 import {Icon} from '@iconify/react';
 import {useHistory, useLocation} from '@docusaurus/router';
 import {useScrollPosition} from '@docusaurus/theme-common/internal';
-import {articleUrl, resolveRequestedPath} from '@site/src/utils/article-routes.mjs';
+import {resolveRequestedPath} from '@site/src/utils/article-routes.mjs';
+
+import {STUDY_ROOT, inSection, namedSection, notesUrl, sectionTitles} from '@site/src/utils/article-catalog.mjs';
+import {useArticleIndex, type ArticleSummary} from '@site/src/components/StudyNavigation/ArticleIndex';
+import navigationStyles from '@site/src/components/StudyNavigation/styles.module.css';
 
 import MarkdownPreview, {splitFrontMatter} from '@site/src/components/admin/MarkdownPreview';
 import articleStyles from '@site/src/components/ArticleTypography.module.css';
 import styles from './styles.module.css';
 
-type ArticleSummary = {
-  path: string;
-  title: string;
-  tags: string[];
-  section: string;
-  updatedAt: string | null;
-};
+const EMPTY_ARTICLES: ArticleSummary[] = [];
+const SIDEBAR_WIDTH_KEY = 'notes-sidebar-width';
+const MIN_SIDEBAR_WIDTH = 192;
+const MAX_SIDEBAR_WIDTH = 384;
+
+type OutlineItem = {id: string; value: string; level: number};
+
+function headingLabel(text: string) {
+  return text.replace(/\u200b/g, '').trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function clampWidth(width: number) {
+  return Math.round(Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, width)));
+}
+
+function SidebarResize({width, onResize}: {width: number; onResize: (width: number, save?: boolean) => void}) {
+  const drag = useRef<{x: number; width: number; latest: number} | null>(null);
+
+  function finish() {
+    if (!drag.current) return;
+    onResize(drag.current.latest, true);
+    drag.current = null;
+  }
+
+  return (
+    <div
+      className={styles.sidebarResize}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="调整文章列表宽度"
+      aria-controls="notes-list"
+      aria-valuemin={MIN_SIDEBAR_WIDTH}
+      aria-valuemax={MAX_SIDEBAR_WIDTH}
+      aria-valuenow={width}
+      tabIndex={0}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.focus();
+        const actual = event.currentTarget.parentElement?.clientWidth ?? width;
+        drag.current = {x: event.clientX, width: actual, latest: actual};
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const current = drag.current;
+        if (!current) return;
+        current.latest = clampWidth(current.width + event.clientX - current.x);
+        onResize(current.latest);
+      }}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onLostPointerCapture={finish}
+      onKeyDown={(event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        onResize(clampWidth(width + (event.key === 'ArrowLeft' ? -16 : 16)), true);
+      }}
+    />
+  );
+}
 
 type ApiResult<T> = {success: boolean; data: T; message?: string};
 type ArticleFile = {path: string; content: string};
@@ -54,34 +113,54 @@ function NotesBackToTop() {
 export default function NotesPage() {
   const location = useLocation();
   const history = useHistory();
-  const [articles, setArticles] = useState<ArticleSummary[]>([]);
+  const index = useArticleIndex();
+  const articles = index.articles || EMPTY_ARTICLES;
   const [file, setFile] = useState<ArticleFile | null>(null);
-  const [loadingList, setLoadingList] = useState(true);
   const [loadingArticle, setLoadingArticle] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('');
   const [listOpen, setListOpen] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(256);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [outline, setOutline] = useState<OutlineItem[]>([]);
+  const articleBody = useRef<HTMLDivElement>(null);
   const previousArticle = useRef('');
-  const requested = new URLSearchParams(location.search).get('path') || '';
-  const selected = resolveRequestedPath(articles, requested) || (!requested ? articles[0]?.path : '') || '';
+  const params = new URLSearchParams(location.search);
+  const requested = params.get('path') || '';
+  const requestedArticle = resolveRequestedPath(articles, requested);
+  const folder = requested.replace(/^\/+|\/+$/g, '');
+  const requestedFolder = folder && !requestedArticle && articles.some(({path}) => inSection(path, folder)) ? folder : '';
+  const section = params.get('section') || requestedFolder;
+  const tag = params.get('tag') || '';
+  const titles = useMemo(() => sectionTitles(articles, index.categories), [articles, index.categories]);
+  const filtered = useMemo(() => articles.filter((article) => inSection(article.path, section) && (!tag || article.tags.includes(tag))), [articles, section, tag]);
+  const sectionIndex = section && !tag
+    ? filtered.find(({path}) => path === section + '/index.md' || path === section + '/index.mdx')
+    : null;
+  const selected = filtered.some(({path}) => path === requestedArticle)
+    ? requestedArticle
+    : (!requested || requestedFolder) ? sectionIndex?.path || filtered[0]?.path || '' : '';
   const body = useMemo(() => file?.path === selected ? splitFrontMatter(file.content).body : null, [file, selected]);
+  const loadingList = !index.articles && !index.error;
 
-  const loadList = useCallback(async () => {
-    setLoadingList(true);
-    setError('');
+  useEffect(() => {
     try {
-      const data = await fetchJson<{articles: ArticleSummary[]}>('/api/content/list');
-      setArticles(data.articles);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : '文章列表暂时无法读取。');
-    } finally {
-      setLoadingList(false);
+      const saved = localStorage.getItem(SIDEBAR_WIDTH_KEY);
+      if (saved && Number.isFinite(Number(saved))) setSidebarWidth(clampWidth(Number(saved)));
+    } catch {
+      // The list can still be resized when storage is unavailable.
     }
   }, []);
 
-  useEffect(() => {
-    void loadList();
-  }, [loadList]);
+  const resizeSidebar = (width: number, save = false) => {
+    setSidebarWidth(width);
+    if (!save) return;
+    try {
+      localStorage.setItem(SIDEBAR_WIDTH_KEY, String(width));
+    } catch {
+      // The width remains applied for this visit.
+    }
+  };
 
   useEffect(() => {
     if (!selected) return;
@@ -123,40 +202,65 @@ export default function NotesPage() {
     }
   }, [body, loadingArticle, location.hash, selected]);
 
+  useEffect(() => {
+    if (loadingArticle || body === null) {
+      setOutline([]);
+      return;
+    }
+    const headings = articleBody.current?.querySelectorAll<HTMLElement>('h2[id], h3[id], h4[id]');
+    setOutline(Array.from(headings || [], (heading) => ({
+      id: heading.id,
+      level: Number(heading.tagName[1]),
+      value: headingLabel(heading.textContent || ''),
+    })).filter((heading) => heading.value));
+  }, [body, loadingArticle, selected]);
+
+  useEffect(() => setOutlineOpen(false), [selected]);
+  useEffect(() => setFilter(''), [section, tag]);
+
   const openArticle = (path: string) => {
     setListOpen(false);
-    history.replace(articleUrl(path));
+    history.replace(notesUrl({path, section, tag}));
   };
 
   const sections = useMemo(() => {
     const needle = filter.trim().toLocaleLowerCase();
     const visible = needle
-      ? articles.filter((article) =>
-          `${article.title} ${article.path} ${article.tags.join(' ')}`.toLocaleLowerCase().includes(needle))
-      : articles;
-    const map = new Map<string, ArticleSummary[]>();
+      ? filtered.filter((article) =>
+          `${article.title} ${article.path} ${article.tags.join(' ')} ${titles.get(namedSection(article.section, titles)) || ''}`
+            .toLocaleLowerCase().includes(needle))
+      : filtered;
+    const groups = new Map<string, ArticleSummary[]>();
+    const positions = new Map(index.categories.map((category) => [category.section, category.position]));
     for (const article of visible) {
-      const list = map.get(article.section) || [];
+      const group = namedSection(article.section, titles);
+      const list = groups.get(group) || [];
       list.push(article);
-      map.set(article.section, list);
+      groups.set(group, list);
     }
-    return [...map.entries()].sort((left, right) => left[0].localeCompare(right[0], 'zh-CN'));
-  }, [articles, filter]);
+    return [...groups.entries()].sort(([left], [right]) => {
+      if (left === section) return -1;
+      if (right === section) return 1;
+      return (positions.get(left) ?? Infinity) - (positions.get(right) ?? Infinity)
+        || (titles.get(left) || '').localeCompare(titles.get(right) || '', 'zh-CN');
+    });
+  }, [filtered, filter, titles, index.categories, section]);
 
-  const current = articles.find((article) => article.path === selected) || null;
+  const current = filtered.find((article) => article.path === selected) || null;
   const updated = current && formatDate(current.updatedAt);
 
   return (
     <Layout title={current?.title || '文章'} description="站内文章与技术笔记">
       <main className={styles.page}>
-        {error ? (
+        {error || index.error ? (
           <div className={styles.errorBanner}>
             <Icon icon="lucide:circle-alert" />
-            {error}
+            {error || index.error}
           </div>
         ) : null}
 
-        <div className={styles.layout}>
+        <div className={`${styles.layout}${outline.length ? ` ${styles.layoutWithOutline}` : ''}`}
+          style={{'--notes-sidebar-width': `${sidebarWidth}px`} as React.CSSProperties}>
           <button
             type="button"
             className={styles.listToggle}
@@ -179,21 +283,28 @@ export default function NotesPage() {
                   placeholder="搜索文章"
                 />
               </label>
-              <button type="button" className={styles.refreshButton} onClick={() => void loadList()}>
+              <button type="button" className={styles.refreshButton} onClick={() => void index.refresh()} disabled={index.loading}>
                 刷新
               </button>
             </div>
+            {(section || tag) && (
+              <div className={navigationStyles.chips} aria-label="当前筛选">
+                {section && <Link className={navigationStyles.tagChip} to={notesUrl({tag})} aria-label="清除栏目筛选">{titles.get(section) || '当前栏目'} <span aria-hidden="true">×</span></Link>}
+                {tag && <Link className={navigationStyles.tagChip} to={notesUrl({section})} aria-label={`清除标签 ${tag}`}>{tag} <span aria-hidden="true">×</span></Link>}
+              </div>
+            )}
             {loadingList ? (
               <div className={styles.emptyState}><Icon icon="lucide:loader-circle" />正在加载文章…</div>
             ) : sections.length ? (
               <nav className={styles.sectionList} aria-label="文章目录">
-                {sections.map(([section, items]) => (
-                  <div key={section} className={styles.sectionGroup}>
-                    <span className={styles.sectionName}>{section || '根目录'}</span>
+                {sections.map(([group, items]) => (
+                  <div key={group} className={styles.sectionGroup}>
+                    <span className={styles.sectionName}>{titles.get(group) || '未分类'}</span>
                     {items.map((article) => (
                       <button
                         type="button"
                         key={article.path}
+                        title={article.title}
                         className={article.path === selected ? styles.articleActive : styles.articleButton}
                         aria-current={article.path === selected ? 'page' : undefined}
                         onClick={() => openArticle(article.path)}>
@@ -207,7 +318,26 @@ export default function NotesPage() {
             ) : (
               <div className={styles.emptyState}>暂无文章。</div>
             )}
+            <SidebarResize width={sidebarWidth} onResize={resizeSidebar} />
           </aside>
+
+          {outline.length > 0 && (
+            <aside className={styles.outline} aria-label="本文目录">
+              <h2 className={styles.outlineHeading}>本文目录</h2>
+              <button
+                type="button"
+                className={styles.outlineToggle}
+                aria-expanded={outlineOpen}
+                aria-controls="notes-outline"
+                onClick={() => setOutlineOpen((open) => !open)}>
+                本文目录
+                <Icon icon={outlineOpen ? 'lucide:chevron-up' : 'lucide:chevron-down'} aria-hidden="true" />
+              </button>
+              <nav id="notes-outline" aria-label="章节跳转" className={outlineOpen ? styles.outlineOpen : styles.outlineLinks}>
+                <TOC key={selected} toc={outline} minHeadingLevel={2} maxHeadingLevel={4} />
+              </nav>
+            </aside>
+          )}
 
           <article className={styles.article}>
             {current ? (
@@ -217,21 +347,29 @@ export default function NotesPage() {
                   {updated || current.tags.length > 0 ? (
                     <div className={styles.articleMeta}>
                       {updated ? <span>更新于 {updated}</span> : null}
-                      {current.tags.map((tag) => <span key={tag} className={styles.tag}>{tag}</span>)}
+                      {[...new Set(current.tags)].map((name) => (
+                        <Link key={name} className={navigationStyles.tagChip}
+                          aria-current={tag === name ? 'location' : undefined}
+                          to={notesUrl({section: section || (inSection(current.path, STUDY_ROOT) ? STUDY_ROOT : ''), tag: name})}>
+                          {name}
+                        </Link>
+                      ))}
                     </div>
                   ) : null}
                 </header>
                 {loadingArticle || (body === null && !error) ? (
                   <div className={styles.emptyState} role="status"><Icon icon="lucide:loader-circle" />正在加载文章…</div>
                 ) : body !== null ? (
-                  <MarkdownPreview key={selected} source={body} sourcePath={selected} articleTitle={current.title} siteStyles />
+                  <div ref={articleBody} className={styles.articleBody}>
+                    <MarkdownPreview key={selected} source={body} sourcePath={selected} articleTitle={current.title} siteStyles />
+                  </div>
                 ) : null}
               </>
             ) : loadingList ? (
               <div className={styles.emptyState} role="status"><Icon icon="lucide:loader-circle" />正在加载文章…</div>
             ) : (
               <div className={styles.emptyState}>
-                {requested ? '文章暂时无法读取。' : '请选择一篇文章。'}
+                {requested ? '文章暂时无法读取。' : section || tag ? '没有符合筛选条件的文章。' : '请选择一篇文章。'}
               </div>
             )}
           </article>

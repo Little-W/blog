@@ -118,10 +118,10 @@ const EFFECTS: Array<{
   {
     key: 'particles',
     icon: '⌘',
-    title: '粒子连线',
-    description: '跟随鼠标轻微移动的背景粒子网络。',
-    impact: 'high',
-    impactLabel: '较高性能影响',
+    title: '鼠标粒子吸附',
+    description: '移动鼠标时，附近的粒子会向光标聚拢并逐渐淡出。',
+    impact: 'low',
+    impactLabel: '低性能影响',
   },
   {
     key: 'fireworks',
@@ -306,7 +306,7 @@ export default function SettingsPage(): JSX.Element {
             <div className={styles.frameRateCopy}>
               <span className={styles.sectionLabel}>EFFECT DENSITY</span>
               <h2>特效复杂度</h2>
-              <p>控制樱花、气泡、星空和粒子连线的数量；不会在滚动时临时改变画面复杂度。</p>
+              <p>控制樱花、气泡、星空和鼠标粒子的数量。</p>
             </div>
             <label className={styles.frameRateSelect}>
               <span>当前密度</span>

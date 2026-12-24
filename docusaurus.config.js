@@ -49,18 +49,9 @@ const config = {
       hideOnScroll: true,
       items: [
         {
+          type: 'custom-studyNotes',
           label: '学习笔记',
           position: 'right',
-          items: [
-			{
-              label: '日语',
-              to: '/notes/?path=docs%2Fnotes%2FJapanese%2Findex.md',
-            },
-			{
-              label: '数字设计',
-              to: '/notes/?path=docs%2Fnotes%2Fdigital-design%2Findex.md',
-            },
-          ],
         },
 		 {
               label: '其他文章',

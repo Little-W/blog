@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import {
   ARTICLE_PREFIX,
+  CATEGORY_PREFIX,
   MUSIC_PREFIX,
   MUSIC_REVISION_KEY,
   contentBackend,
@@ -51,6 +52,11 @@ async function seedArticles() {
   const articles = [];
   for (const base of ARTICLE_DIRS) {
     for (const relative of await walk(path.join(ROOT, base))) {
+      if (path.basename(relative) === '_category_.json') {
+        const config = await readFile(path.join(ROOT, base, relative), 'utf8');
+        await writeContent(`${CATEGORY_PREFIX}${base}/${relative}`, config);
+        continue;
+      }
       if (!ARTICLE_EXTENSIONS.has(path.extname(relative).toLowerCase())) continue;
       const repoPath = `${base}/${relative}`;
       const content = await readFile(path.join(ROOT, base, relative), 'utf8');

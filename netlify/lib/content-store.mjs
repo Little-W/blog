@@ -7,6 +7,7 @@ import {githubStore} from './github-store.mjs';
 // 本地开发使用文件目录，便于离线模拟读写。
 export const CONTENT_STORE_NAME = 'site-content';
 export const ARTICLE_PREFIX = 'content/';
+export const CATEGORY_PREFIX = 'categories/';
 export const ASSET_PREFIX = 'assets/';
 export const MUSIC_PREFIX = 'music/';
 export const ARTICLE_INDEX_KEY = `${ARTICLE_PREFIX}_index.json`;

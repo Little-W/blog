@@ -1,13 +1,14 @@
 import React, {type ReactNode} from 'react';
 import Link from '@docusaurus/Link';
 import {AdminSessionProvider} from '@site/src/components/AdminSession';
+import {ArticleIndexProvider} from '@site/src/components/StudyNavigation/ArticleIndex';
 
 import styles from './styles.module.css';
 
 export default function Root({children}: {children: ReactNode}) {
   return (
     <AdminSessionProvider>
-      {children}
+      <ArticleIndexProvider>{children}</ArticleIndexProvider>
       <div className={styles.musicPlayerHome} id="music-player-home">
         <aside className={styles.miniPlayer} id="music-mini-player" aria-label="音乐播放控制" hidden>
           <Link to="/music#music-player-page-mount" className={styles.miniCover} id="music-mini-cover" aria-label="打开音乐页面播放器" />

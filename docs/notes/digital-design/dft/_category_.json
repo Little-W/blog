@@ -1,0 +1,9 @@
+{
+  "label": "可测性设计（Tessent DFT）",
+  "position": 5,
+  "link": {
+    "type": "generated-index",
+    "slug": "/notes/digital-design/dft",
+    "description": "可测性设计基础、扫描链、ATPG、EDT 与 OCC、MBIST、层次化 DFT 以及 Tessent Shell 工程实践。"
+  }
+}

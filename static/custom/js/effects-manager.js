@@ -297,13 +297,7 @@
     },
     {
       name: "particles",
-      src: "/custom/js/canvas-nest.min.js",
-      attributes: {
-        count: String(getEffectComplexity("particles", 45, 12)),
-        opacity: "0.32",
-        color: "0,165,235",
-        zIndex: "-1"
-      }
+      src: "/custom/js/pointer-particles.js"
     },
     {
       name: "fireworks",

@@ -12,6 +12,7 @@ function filePath(namespace, key) {
   }
   if (namespace === 'site-content') {
     if (value.startsWith('content/docs/') || value.startsWith('content/blog/')) return value.slice('content/'.length);
+    if (/^categories\/(?:docs|blog)\/(?:.*\/)?_category_\.json$/.test(value)) return value.slice('categories/'.length);
     if (value.startsWith('assets/docs/') || value.startsWith('assets/blog/')) return value.slice('assets/'.length);
     if (/^music\/[^/]+\.0\.jsonl$/.test(value)) return `static/data/${value.slice(6)}`;
   }
@@ -132,6 +133,7 @@ export function githubStore(namespace = 'site-content') {
       const statePrefix = `_state/${namespace}/`;
       const keys = tree.tree.filter((item) => item.type === 'blob').map((item) => {
         if (namespace === 'site-content' && /^(docs|blog)\/.*\.mdx?$/i.test(item.path)) return `content/${item.path}`;
+        if (namespace === 'site-content' && /^(?:docs|blog)\/(?:.*\/)?_category_\.json$/.test(item.path)) return `categories/${item.path}`;
         if (namespace === 'site-content' && /^static\/data\/[^/]+\.0\.jsonl$/.test(item.path)) return `music/${item.path.slice('static/data/'.length)}`;
         return item.path.startsWith(statePrefix) ? item.path.slice(statePrefix.length) : null;
       }).filter((key) => key && key.startsWith(prefix));

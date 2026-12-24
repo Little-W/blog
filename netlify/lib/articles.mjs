@@ -1,6 +1,7 @@
 import {
   ARTICLE_INDEX_KEY,
   ARTICLE_PREFIX,
+  CATEGORY_PREFIX,
   contentArticleRevision,
   contentBackend,
   contentMetadata,
@@ -93,7 +94,7 @@ export function ensureTitleFrontMatter(content, path) {
 
 export async function readArticleIndex() {
   const stored = await readContent(ARTICLE_INDEX_KEY, {type: 'json'}).catch(() => null);
-  if (stored && Array.isArray(stored.articles)) {
+  if (stored && Array.isArray(stored.articles) && Array.isArray(stored.categories)) {
     const currentRevision = await contentArticleRevision();
     if (!currentRevision || currentRevision === stored.sourceRevision) return stored;
   }
@@ -102,7 +103,21 @@ export async function readArticleIndex() {
 
 export async function writeArticleIndex(articles) {
   const sourceRevision = await contentArticleRevision();
-  const payload = {articles, updatedAt: new Date().toISOString(), ...(sourceRevision ? {sourceRevision} : {})};
+  const keys = (await listContent(CATEGORY_PREFIX)).filter((key) => key.endsWith('/_category_.json'));
+  const categories = (await Promise.all(keys.map(async (key) => {
+    const config = await readContent(key, {type: 'json'}).catch((error) => {
+      if (error instanceof SyntaxError) return null;
+      throw error;
+    });
+    const label = typeof config?.label === 'string' ? config.label.trim() : '';
+    if (!label) return null;
+    return {
+      section: key.slice(CATEGORY_PREFIX.length, -'/_category_.json'.length),
+      label,
+      position: Number.isFinite(config.position) ? config.position : null,
+    };
+  }))).filter(Boolean);
+  const payload = {articles, categories, updatedAt: new Date().toISOString(), ...(sourceRevision ? {sourceRevision} : {})};
   await writeContent(ARTICLE_INDEX_KEY, JSON.stringify(payload, null, 2), {
     metadata: {updatedAt: payload.updatedAt},
   });

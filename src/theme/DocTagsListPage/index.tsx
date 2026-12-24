@@ -1,53 +1,52 @@
-import React, { useState } from 'react';
-import clsx from 'clsx';
-import {
-  PageMetadata,
-  HtmlClassNameProvider,
-  ThemeClassNames,
-  translateTagsPageTitle,
-} from '@docusaurus/theme-common';
+import React, {useMemo, useState} from 'react';
+import Link from '@docusaurus/Link';
+import {useLocation} from '@docusaurus/router';
 import Layout from '@theme/Layout';
-import TagsListByLetter from '@theme/TagsListByLetter';
 import SearchMetadata from '@theme/SearchMetadata';
-import type { Props } from '@theme/DocTagsListPage';
-import { Icon } from '@iconify/react';
 
-import { TagsListByFlat } from '../TagsListByLetter';
+import {useArticleIndex} from '@site/src/components/StudyNavigation/ArticleIndex';
+import styles from '@site/src/components/StudyNavigation/styles.module.css';
+import {STUDY_ROOT, STUDY_TAGS_URL, articleTags, inSection, notesUrl} from '@site/src/utils/article-catalog.mjs';
 
-export default function DocTagsListPage({ tags }: Props): JSX.Element {
-  const title = translateTagsPageTitle();
-
-  const [type, setType] = useState('letter');
+export default function DocTagsListPage() {
+  const onlyNotes = new URLSearchParams(useLocation().search).get('scope') === 'notes';
+  const section = onlyNotes ? STUDY_ROOT : '';
+  const {articles, error, refresh} = useArticleIndex();
+  const [search, setSearch] = useState('');
+  const tags = useMemo(() => articleTags((articles || []).filter(({path}) => inSection(path, section))), [articles, section]);
+  const term = search.trim().toLocaleLowerCase();
+  const visible = tags.filter(({tag}) => tag.toLocaleLowerCase().includes(term));
+  const title = onlyNotes ? '学习笔记标签' : '文章标签';
 
   return (
-    <HtmlClassNameProvider
-      className={clsx(
-        ThemeClassNames.wrapper.docsPages,
-        ThemeClassNames.page.docsTagsListPage,
-      )}>
-      <PageMetadata title={title} />
+    <Layout title={title}>
       <SearchMetadata tag="doc_tags_list" />
-      <Layout>
-        <div className="container margin-vert--lg">
-          <div className="row">
-            <main className="col col--8 col--offset-2">
-              <div className="blogtag__swith-view">
-                <h1>{title}</h1>
-                <div>
-                  <div>
-                    <Icon icon='ph:list-fill' width="24" height="24" onClick={() => setType('list')}
-                      color={type === 'list' ? 'var(--ifm-color-primary)' : '#ccc'} />
-                    <Icon icon='ph:grid-four' width="24" height="24" onClick={() => setType('grid')}
-                      color={type === 'grid' ? 'var(--ifm-color-primary)' : '#ccc'} />
-                  </div>
-                </div>
-              </div>
-              {type === 'letter' && <TagsListByLetter tags={tags} />}
-              {type === 'flat' && <TagsListByFlat tags={tags} />}
-            </main>
-          </div>
+      <main className={styles.tagPage}>
+        <h1>{title}</h1>
+        <div className={styles.tagToolbar}>
+          <nav className={styles.chips} aria-label="标签范围">
+            <Link className={styles.tagChip} to="/docs/tags" aria-current={!onlyNotes ? 'page' : undefined}>全部文章</Link>
+            <Link className={styles.tagChip} to={STUDY_TAGS_URL} aria-current={onlyNotes ? 'page' : undefined}>学习笔记</Link>
+          </nav>
+          <input className={styles.tagSearch} type="search" aria-label="搜索标签" placeholder="搜索标签" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
-      </Layout>
-    </HtmlClassNameProvider>
+        {!articles ? (
+          <div className={styles.tagStatus} role="status">
+            {error ? <><p>{error}</p><button type="button" onClick={() => void refresh()}>重试</button></> : '正在加载标签…'}
+          </div>
+        ) : visible.length ? (
+          <ul className={styles.tagGrid}>
+            {visible.map(({tag, count}) => (
+              <li key={tag}>
+                <Link className={styles.tagCard} to={notesUrl({section, tag})}>
+                  <span className={styles.tagName}><span aria-hidden="true">#</span>{tag}</span>
+                  <span className={styles.count}>{count} 篇</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className={styles.tagStatus}>{term ? '没有匹配的标签。' : '暂无标签。'}</p>}
+      </main>
+    </Layout>
   );
 }

@@ -33,6 +33,7 @@ async function listArticles() {
     success: true,
     data: {
       articles: index.articles,
+      categories: index.categories,
       updatedAt: index.updatedAt || null,
       revision: revision || 'local',
     },
