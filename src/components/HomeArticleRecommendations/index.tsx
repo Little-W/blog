@@ -3,15 +3,9 @@ import Link from '@docusaurus/Link';
 import {Icon} from '@iconify/react';
 import {articleUrl} from '@site/src/utils/article-routes.mjs';
 
+import {useArticleIndex, type ArticleSummary} from '@site/src/components/StudyNavigation/ArticleIndex';
+import {namedSection, sectionTitles} from '@site/src/utils/article-catalog.mjs';
 import styles from './styles.module.css';
-
-type ArticleSummary = {
-  path: string;
-  title: string;
-  tags: string[];
-  section: string;
-  updatedAt?: string | null;
-};
 
 type ArticlePreview = ArticleSummary & {excerpt: string};
 
@@ -33,45 +27,21 @@ function excerptFromMarkdown(source: string): string {
 }
 
 export default function HomeArticleRecommendations(): JSX.Element {
-  const [articles, setArticles] = useState<ArticleSummary[]>([]);
+  const {articles, categories, refresh, error} = useArticleIndex();
+  const labels = useMemo(() => sectionTitles(articles || [], categories), [articles, categories]);
   const [previews, setPreviews] = useState<ArticlePreview[]>([]);
   const [preview, setPreview] = useState<ArticlePreview | null>(null);
-  const [loading, setLoading] = useState(true);
+  const loading = !articles && !error;
   const [previewLoading, setPreviewLoading] = useState(false);
 
   useEffect(() => {
-    let controller: AbortController | null = null;
-    const refresh = () => {
-      controller?.abort();
-      const current = new AbortController();
-      controller = current;
-      void fetch('/api/content/list', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: {accept: 'application/json'},
-        signal: current.signal,
-      }).then(async (response) => {
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload.success || !Array.isArray(payload.data?.articles)) {
-          throw new Error(payload.message || `文章列表读取失败（${response.status}）`);
-        }
-        if (!current.signal.aborted) setArticles(payload.data.articles);
-      }).catch(() => {
-        // 网络暂时不可用时保留已经显示的推荐。
-      }).finally(() => {
-        if (!current.signal.aborted) setLoading(false);
-      });
-    };
-    refresh();
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.removeEventListener('focus', refresh);
-      controller?.abort();
-    };
-  }, []);
+    const refreshOnFocus = () => void refresh();
+    window.addEventListener('focus', refreshOnFocus);
+    return () => window.removeEventListener('focus', refreshOnFocus);
+  }, [refresh]);
 
   const selectedArticles = useMemo(() => {
-    const available = articles.filter((article) => {
+    const available = (articles || []).filter((article) => {
       const filename = article.path.split('/').pop()?.toLowerCase() || '';
       return /^docs\//i.test(article.path)
         && !/^docs\/gallery(?:\/|$)/i.test(article.path)
@@ -122,7 +92,6 @@ export default function HomeArticleRecommendations(): JSX.Element {
     <section className={styles.section} aria-labelledby="home-article-recommendations">
       <header className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>READING PICKS</span>
           <h2 id="home-article-recommendations">推荐阅读</h2>
         </div>
         <Link to="/notes/" className={styles.moreLink}>浏览文章库 <Icon icon="lucide:arrow-up-right" /></Link>
@@ -132,11 +101,10 @@ export default function HomeArticleRecommendations(): JSX.Element {
         <div className={styles.loading} role="status"><Icon icon="lucide:loader-circle" />正在加载文章推荐…</div>
       ) : (
         <div className={styles.grid}>
-          {cards.map((article, index) => (
+          {cards.map((article) => (
             <article className={styles.card} key={article.path}>
               <div className={styles.cardTop}>
-                <span className={styles.number}>{String(index + 1).padStart(2, '0')}</span>
-                <span className={styles.sectionName}>{article.section.replace(/^docs\/?/, '').replace(/\//g, ' / ')}</span>
+                <span className={styles.sectionName}>{labels.get(namedSection(article.section, labels))}</span>
               </div>
               <Link to={articleUrl(article.path)} className={styles.title}>{article.title}</Link>
               <p className={styles.excerpt}>{article.excerpt || '打开文章查看详细内容与示例。'}</p>
@@ -157,7 +125,6 @@ export default function HomeArticleRecommendations(): JSX.Element {
         <div className={styles.modalBackdrop} role="presentation" onClick={() => setPreview(null)}>
           <section className={styles.previewModal} role="dialog" aria-modal="true" aria-labelledby="article-preview-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className={styles.closeButton} aria-label="关闭预览" onClick={() => setPreview(null)}><Icon icon="lucide:x" /></button>
-            <span className={styles.eyebrow}>ARTICLE PREVIEW</span>
             <h2 id="article-preview-title">{preview.title}</h2>
             <p>{preview.excerpt || '打开文章查看详细内容与示例。'}</p>
             <div className={styles.tags}>{preview.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>

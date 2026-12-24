@@ -1,5 +1,5 @@
-/docs/notes /notes/?path=docs/notes/index.md 302!
-/docs/notes/ /notes/?path=docs/notes/index.md 302!
+/docs/notes /notes/?section=docs/notes 302!
+/docs/notes/ /notes/?section=docs/notes 302!
 /docs/notes/* /notes/?path=docs/notes/:splat 302!
 /docs/etc /notes/?path=docs/etc/index.md 302!
 /docs/etc/ /notes/?path=docs/etc/index.md 302!

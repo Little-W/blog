@@ -344,50 +344,6 @@ html[data-theme='dark'] .theme-code-block {
   box-shadow: var(--blog-item-shadow); */
 }
 
-/* navbar */
-.navbar {
-  box-shadow: none;
-
-  .navbar__title {
-    margin-left: 12px;
-    color: var(--ifm-color-primary);
-    font-family: var(--ifm-font-family-base);
-  }
-}
-
-.navbar__link,
-.dropdown,
-.navbar__title,
-.menu {
-  font-weight: 400;
-}
-
-/* 提高导航栏文字对比度，尤其是浅色主题下的当前页面链接。 */
-.navbar {
-  .navbar__link,
-  .navbar__title {
-    color: #263746;
-    font-weight: 500;
-  }
-
-  .navbar__link:hover,
-  .navbar__link--active {
-    color: #00698c !important;
-  }
-}
-
-html[data-theme='dark'] .navbar {
-  .navbar__link,
-  .navbar__title {
-    color: #e6edf5;
-  }
-
-  .navbar__link:hover,
-  .navbar__link--active {
-    color: #7dd3fc !important;
-  }
-}
-
 .bloghome__scroll-down {
   justify-self: center;
   align-self: end;
@@ -464,11 +420,14 @@ html[data-theme='dark'] .navbar {
   row-gap: 1em;
   align-items: center;
   padding: 1em 1.2em;
-  background: var(--card-background);
-  border-radius: 6px;
   position: relative;
 
-  &:hover {
+  &:not(.site-card) {
+    background: var(--card-background);
+    border-radius: 6px;
+  }
+
+  &:not(.site-card):hover {
     box-sizing: border-box;
     box-shadow: var(--blog-item-shadow);
     transition: all 0.5s;
@@ -478,11 +437,11 @@ html[data-theme='dark'] .navbar {
     color: inherit;
     font-size: 1em;
     text-decoration: none;
-    transition: 0.6s;
+    transition: color var(--site-duration) var(--site-ease);
     grid-area: title;
 
     &:hover {
-      color: var(--ifm-color-primary);
+      color: var(--site-accent);
     }
   }
 
@@ -507,7 +466,7 @@ html[data-theme='dark'] .navbar {
     padding: 0.2em 0;
     white-space: nowrap;
 
-    a {
+    a:not(.site-chip) {
       background: white;
     }
   }

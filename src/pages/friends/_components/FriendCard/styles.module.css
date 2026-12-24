@@ -1,7 +1,5 @@
 .friendCard {
-  background-color: var(--ifm-card-background-color);
-  border-radius: var(--ifm-card-border-radius);
-  box-shadow: 5px 5px 20px 0 rgba(0, 0, 0, 0.1);
+  composes: site-card from global;
   display: flex;
   flex-direction: row;
   overflow: hidden;

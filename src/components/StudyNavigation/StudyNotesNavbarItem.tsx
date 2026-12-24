@@ -1,4 +1,5 @@
 import React, {useMemo, useRef, useState, useEffect} from 'react';
+import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import {useLocation} from '@docusaurus/router';
 
@@ -24,6 +25,9 @@ export default function StudyNotesNavbarItem({label = '学习笔记', mobile = f
   const currentSection = onNotesPage ? query.get('section') : null;
   const currentPath = onNotesPage ? query.get('path') : null;
   const currentTag = onNotesPage ? query.get('tag') : null;
+  const activeStudy = [currentSection, currentPath].some((path) => path && (path === STUDY_ROOT || inSection(path, STUDY_ROOT))) ||
+    (/^\/docs\/tags\/?$/.test(location.pathname) && query.get('scope') === 'notes');
+  const categoryClass = clsx(styles.categoryLink, mobile ? 'menu__link' : 'dropdown__link');
 
   const close = () => {
     setPinned(false);
@@ -50,7 +54,7 @@ export default function StudyNotesNavbarItem({label = '学习笔记', mobile = f
   return (
     <Wrapper
       ref={(element) => {root.current = element;}}
-      className={`${styles.menu} ${mobile ? styles.mobileMenu : 'navbar__item'}`}
+      className={mobile ? 'menu__list-item' : clsx('navbar__item dropdown dropdown--right dropdown--nocaret', styles.desktopMenu, {'dropdown--show': open})}
       onPointerEnter={(event) => {
         if (!mobile && event.pointerType === 'mouse') setHovered(true);
       }}
@@ -70,19 +74,27 @@ export default function StudyNotesNavbarItem({label = '学习笔记', mobile = f
       <button
         type="button"
         ref={trigger}
-        className={styles.trigger}
+        className={clsx(styles.trigger, mobile ? 'menu__link' : 'navbar__link', {
+          [mobile ? 'menu__link--active' : 'navbar__link--active']: activeStudy,
+        })}
         aria-expanded={open}
         aria-controls={panelId}
+        aria-current={activeStudy ? 'location' : undefined}
         onClick={() => {
           if (pinned) close();
           else setPinned(true);
         }}>
         {label}<span className={styles.chevron} aria-hidden="true" />
       </button>
-      <div id={panelId} className={styles.panel} hidden={!open}>
-        <ul className={styles.categoryList} aria-label="学习笔记栏目">
+      <div
+        id={panelId}
+        className={mobile ? clsx(styles.mobilePanel, 'site-reveal') : clsx('dropdown__menu', styles.panel)}
+        hidden={mobile && !open}
+        aria-hidden={!open}
+        ref={(element) => {if (element) element.inert = !open;}}>
+        <ul className={mobile ? 'menu__list' : styles.categoryList} aria-label="学习笔记栏目">
           <li>
-            <Link className={styles.categoryLink} to={notesUrl({section: STUDY_ROOT})} onClick={follow}>
+            <Link className={categoryClass} to={notesUrl({section: STUDY_ROOT})} onClick={follow}>
               全部学习笔记
             </Link>
           </li>
@@ -91,7 +103,7 @@ export default function StudyNotesNavbarItem({label = '学习笔记', mobile = f
             return (
               <li key={category.section}>
                 <Link
-                  className={styles.categoryLink}
+                  className={categoryClass}
                   to={notesUrl({section: category.section, path: category.path})}
                   aria-current={active ? 'location' : undefined}
                   onClick={follow}>

@@ -7,10 +7,12 @@ import {useHistory, useLocation} from '@docusaurus/router';
 import {useScrollPosition} from '@docusaurus/theme-common/internal';
 import {resolveRequestedPath} from '@site/src/utils/article-routes.mjs';
 
-import {STUDY_ROOT, inSection, namedSection, notesUrl, sectionTitles} from '@site/src/utils/article-catalog.mjs';
+import {STUDY_ROOT, inSection, isStudyLanding, namedSection, notesUrl, sectionTitles} from '@site/src/utils/article-catalog.mjs';
 import {useArticleIndex, type ArticleSummary} from '@site/src/components/StudyNavigation/ArticleIndex';
 import navigationStyles from '@site/src/components/StudyNavigation/styles.module.css';
 
+import ArticleBreadcrumbs from '@site/src/components/StudyNavigation/ArticleBreadcrumbs';
+import ArticleSidebar from './_components/ArticleSidebar';
 import MarkdownPreview, {splitFrontMatter} from '@site/src/components/admin/MarkdownPreview';
 import articleStyles from '@site/src/components/ArticleTypography.module.css';
 import styles from './styles.module.css';
@@ -127,19 +129,24 @@ export default function NotesPage() {
   const previousArticle = useRef('');
   const params = new URLSearchParams(location.search);
   const requested = params.get('path') || '';
-  const requestedArticle = resolveRequestedPath(articles, requested);
+  const studyLanding = isStudyLanding(requested);
+  const requestedArticle = studyLanding ? '' : resolveRequestedPath(articles, requested);
   const folder = requested.replace(/^\/+|\/+$/g, '');
   const requestedFolder = folder && !requestedArticle && articles.some(({path}) => inSection(path, folder)) ? folder : '';
-  const section = params.get('section') || requestedFolder;
+  const section = params.get('section') || (studyLanding ? STUDY_ROOT : requestedFolder);
   const tag = params.get('tag') || '';
   const titles = useMemo(() => sectionTitles(articles, index.categories), [articles, index.categories]);
-  const filtered = useMemo(() => articles.filter((article) => inSection(article.path, section) && (!tag || article.tags.includes(tag))), [articles, section, tag]);
+  const filtered = useMemo(() => articles.filter(({path, tags}) =>
+    !isStudyLanding(path) && inSection(path, section) && (!tag || tags.includes(tag))), [articles, section, tag]);
   const sectionIndex = section && !tag
     ? filtered.find(({path}) => path === section + '/index.md' || path === section + '/index.mdx')
     : null;
+  const firstArticle = section === STUDY_ROOT
+    ? filtered.find(({path}) => !/\/index\.mdx?$/i.test(path)) || filtered[0]
+    : filtered[0];
   const selected = filtered.some(({path}) => path === requestedArticle)
     ? requestedArticle
-    : (!requested || requestedFolder) ? sectionIndex?.path || filtered[0]?.path || '' : '';
+    : (!requested || requestedFolder || studyLanding) ? sectionIndex?.path || firstArticle?.path || '' : '';
   const body = useMemo(() => file?.path === selected ? splitFrontMatter(file.content).body : null, [file, selected]);
   const loadingList = !index.articles && !index.error;
 
@@ -223,31 +230,16 @@ export default function NotesPage() {
     history.replace(notesUrl({path, section, tag}));
   };
 
-  const sections = useMemo(() => {
-    const needle = filter.trim().toLocaleLowerCase();
-    const visible = needle
-      ? filtered.filter((article) =>
-          `${article.title} ${article.path} ${article.tags.join(' ')} ${titles.get(namedSection(article.section, titles)) || ''}`
-            .toLocaleLowerCase().includes(needle))
-      : filtered;
-    const groups = new Map<string, ArticleSummary[]>();
-    const positions = new Map(index.categories.map((category) => [category.section, category.position]));
-    for (const article of visible) {
-      const group = namedSection(article.section, titles);
-      const list = groups.get(group) || [];
-      list.push(article);
-      groups.set(group, list);
-    }
-    return [...groups.entries()].sort(([left], [right]) => {
-      if (left === section) return -1;
-      if (right === section) return 1;
-      return (positions.get(left) ?? Infinity) - (positions.get(right) ?? Infinity)
-        || (titles.get(left) || '').localeCompare(titles.get(right) || '', 'zh-CN');
-    });
-  }, [filtered, filter, titles, index.categories, section]);
-
   const current = filtered.find((article) => article.path === selected) || null;
   const updated = current && formatDate(current.updatedAt);
+  const currentFolder = current ? namedSection(current.section, titles) : '';
+  const breadcrumbs = current && inSection(current.path, STUDY_ROOT)
+    ? [{label: titles.get(STUDY_ROOT) || '学习笔记', to: notesUrl({section: STUDY_ROOT})}]
+    : [];
+  if (currentFolder && currentFolder !== STUDY_ROOT) {
+    const label = titles.get(currentFolder);
+    if (label) breadcrumbs.push({label, to: notesUrl({section: currentFolder})});
+  }
 
   return (
     <Layout title={current?.title || '文章'} description="站内文章与技术笔记">
@@ -295,28 +287,15 @@ export default function NotesPage() {
             )}
             {loadingList ? (
               <div className={styles.emptyState}><Icon icon="lucide:loader-circle" />正在加载文章…</div>
-            ) : sections.length ? (
-              <nav className={styles.sectionList} aria-label="文章目录">
-                {sections.map(([group, items]) => (
-                  <div key={group} className={styles.sectionGroup}>
-                    <span className={styles.sectionName}>{titles.get(group) || '未分类'}</span>
-                    {items.map((article) => (
-                      <button
-                        type="button"
-                        key={article.path}
-                        title={article.title}
-                        className={article.path === selected ? styles.articleActive : styles.articleButton}
-                        aria-current={article.path === selected ? 'page' : undefined}
-                        onClick={() => openArticle(article.path)}>
-                        <Icon icon="lucide:file-text" />
-                        <span>{article.title}</span>
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </nav>
             ) : (
-              <div className={styles.emptyState}>暂无文章。</div>
+              <ArticleSidebar
+                articles={filtered}
+                titles={titles}
+                categories={index.categories}
+                search={filter}
+                selected={selected}
+                openArticle={openArticle}
+              />
             )}
             <SidebarResize width={sidebarWidth} onResize={resizeSidebar} />
           </aside>
@@ -333,7 +312,7 @@ export default function NotesPage() {
                 本文目录
                 <Icon icon={outlineOpen ? 'lucide:chevron-up' : 'lucide:chevron-down'} aria-hidden="true" />
               </button>
-              <nav id="notes-outline" aria-label="章节跳转" className={outlineOpen ? styles.outlineOpen : styles.outlineLinks}>
+              <nav id="notes-outline" aria-label="章节跳转" className={outlineOpen ? `${styles.outlineOpen} site-reveal` : styles.outlineLinks}>
                 <TOC key={selected} className={styles.outlineContent} toc={outline} minHeadingLevel={2} maxHeadingLevel={4} />
               </nav>
             </aside>
@@ -343,6 +322,7 @@ export default function NotesPage() {
             {current ? (
               <>
                 <header className={styles.articleHeader}>
+                  {breadcrumbs.length > 0 && <ArticleBreadcrumbs items={breadcrumbs} />}
                   <h1 className={articleStyles.title}>{current.title}</h1>
                   {updated || current.tags.length > 0 ? (
                     <div className={styles.articleMeta}>
@@ -360,7 +340,7 @@ export default function NotesPage() {
                 {loadingArticle || (body === null && !error) ? (
                   <div className={styles.emptyState} role="status"><Icon icon="lucide:loader-circle" />正在加载文章…</div>
                 ) : body !== null ? (
-                  <div ref={articleBody} className={styles.articleBody}>
+                  <div ref={articleBody} className={`${styles.articleBody} site-reveal`}>
                     <MarkdownPreview key={selected} source={body} sourcePath={selected} articleTitle={current.title} siteStyles />
                   </div>
                 ) : null}
@@ -369,7 +349,7 @@ export default function NotesPage() {
               <div className={styles.emptyState} role="status"><Icon icon="lucide:loader-circle" />正在加载文章…</div>
             ) : (
               <div className={styles.emptyState}>
-                {requested ? '文章暂时无法读取。' : section || tag ? '没有符合筛选条件的文章。' : '请选择一篇文章。'}
+                {requested && !studyLanding && !requestedFolder ? '文章暂时无法读取。' : section || tag ? '没有符合筛选条件的文章。' : '请选择一篇文章。'}
               </div>
             )}
           </article>

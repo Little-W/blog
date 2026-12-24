@@ -118,8 +118,8 @@ const EFFECTS: Array<{
   {
     key: 'particles',
     icon: '⌘',
-    title: '鼠标粒子吸附',
-    description: '移动鼠标时，附近的粒子会向光标聚拢并逐渐淡出。',
+    title: '彩色鼠标粒子',
+    description: '彩色微粒围绕光标旋转，按住鼠标左键时向外扩散。',
     impact: 'low',
     impactLabel: '低性能影响',
   },

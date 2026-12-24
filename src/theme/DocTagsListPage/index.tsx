@@ -4,6 +4,7 @@ import {useLocation} from '@docusaurus/router';
 import Layout from '@theme/Layout';
 import SearchMetadata from '@theme/SearchMetadata';
 
+import ArticleBreadcrumbs from '@site/src/components/StudyNavigation/ArticleBreadcrumbs';
 import {useArticleIndex} from '@site/src/components/StudyNavigation/ArticleIndex';
 import styles from '@site/src/components/StudyNavigation/styles.module.css';
 import {STUDY_ROOT, STUDY_TAGS_URL, articleTags, inSection, notesUrl} from '@site/src/utils/article-catalog.mjs';
@@ -22,6 +23,9 @@ export default function DocTagsListPage() {
     <Layout title={title}>
       <SearchMetadata tag="doc_tags_list" />
       <main className={styles.tagPage}>
+        <ArticleBreadcrumbs items={onlyNotes
+          ? [{label: '学习笔记', to: notesUrl({section})}, {label: '标签'}]
+          : [{label: '标签'}]} />
         <h1>{title}</h1>
         <div className={styles.tagToolbar}>
           <nav className={styles.chips} aria-label="标签范围">

@@ -2,11 +2,13 @@
   "use strict";
 
   var effects = window.YusenEffects;
-  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   var canvas = document.createElement("canvas");
   var context = canvas.getContext("2d");
   if (!effects || !context) return;
 
+  // 彩色环绕效果参考 https://www.cnblogs.com/bujidao1128/p/18371160
+  var colors = ["#e7549c", "#f5683e", "#f5c52e", "#89bd38", "#56c5a4", "#53aced", "#a690ea", "#eea7c2"];
   canvas.id = "pointer-particles";
   canvas.setAttribute("aria-hidden", "true");
   Object.assign(canvas.style, {
@@ -19,104 +21,126 @@
   });
   document.body.appendChild(canvas);
 
-  var points = [];
   var cursor = null;
+  var particles = [];
+  var pressed = false;
+  var expansion = 1;
   var frame = 0;
-  var lastSeed = 0;
+  var previousTime = null;
   var width = 0;
   var height = 0;
-  var pixelRatio = 1;
-  var color = "";
 
   function resize() {
-    width = document.documentElement.clientWidth;
-    height = document.documentElement.clientHeight;
-    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * pixelRatio);
-    canvas.height = Math.round(height * pixelRatio);
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  }
-
-  function updateColor() {
-    color = getComputedStyle(document.documentElement).getPropertyValue("--ifm-color-primary").trim() || "#00a8e9";
+    width = window.innerWidth;
+    height = window.innerHeight;
+    var ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.lineCap = "round";
   }
 
   function enabled() {
-    return effects.isEnabled("particles") && !reducedMotion.matches && !document.hidden;
+    return effects.isEnabled("particles") && !motion.matches && !document.hidden;
   }
 
   function clear() {
     if (frame) effects.cancelAnimationFrame(frame);
     frame = 0;
-    points = [];
     cursor = null;
-    lastSeed = 0;
+    pressed = false;
+    expansion = 1;
+    particles = [];
+    previousTime = null;
     context.clearRect(0, 0, width, height);
+  }
+
+  function addParticle(index) {
+    var angle = Math.random() * Math.PI * 2;
+    var radius = 35 + Math.random() * 35;
+    return {
+      angle: angle,
+      radius: radius,
+      speed: 0.65 + Math.random() * 2.1,
+      follow: 0.85 + Math.random() * 1.7,
+      size: 1.0 + Math.random() * 1.35,
+      color: colors[index % colors.length],
+      centerX: cursor.x,
+      centerY: cursor.y,
+      x: cursor.x + Math.cos(angle) * radius,
+      y: cursor.y + Math.sin(angle) * radius
+    };
   }
 
   function draw(now) {
     frame = 0;
-    if (!enabled()) {
+    if (!cursor || !enabled()) {
       clear();
       return;
     }
+
+    var elapsed = previousTime === null ? 1 / 60 : Math.min(0.1, Math.max(0, (now - previousTime) / 1000));
+    previousTime = now;
+    var targetScale = pressed ? 1.5 : 1;
+    expansion += (targetScale - expansion) * (1 - Math.exp(-6 * elapsed));
     context.clearRect(0, 0, width, height);
-    context.fillStyle = color;
-    points = points.filter(function (point) {
-      var age = Math.max(0, now - point.created) / point.life;
-      if (age >= 1) return false;
-      var elapsed = Math.min(80, Math.max(0, now - point.previous));
-      var pull = 1 - Math.exp(-elapsed / 105);
-      var remaining = 1 - age;
-      point.previous = now;
-      point.x += (cursor.x + point.offsetX * remaining - point.x) * pull;
-      point.y += (cursor.y + point.offsetY * remaining - point.y) * pull;
-      context.globalAlpha = point.opacity * Math.min(1, age * 7) * remaining;
+
+    for (var index = 0; index < particles.length; index += 1) {
+      var particle = particles[index];
+      var smoothing = 1 - Math.exp(-particle.follow * elapsed);
+      particle.centerX += (cursor.x - particle.centerX) * smoothing;
+      particle.centerY += (cursor.y - particle.centerY) * smoothing;
+      particle.angle += particle.speed * elapsed;
+
+      var x = particle.centerX + Math.cos(particle.angle) * particle.radius * expansion;
+      var y = particle.centerY + Math.sin(particle.angle) * particle.radius * expansion;
+      var offsetX = x - particle.x;
+      var offsetY = y - particle.y;
+      var trail = Math.min(1, 5 / Math.max(1, Math.hypot(offsetX, offsetY)));
+      context.strokeStyle = particle.color;
+      context.globalAlpha = 0.66 + 0.18 * Math.cos(particle.angle);
+      context.lineWidth = particle.size;
       context.beginPath();
-      context.arc(point.x, point.y, point.radius * (0.55 + remaining * 0.45), 0, Math.PI * 2);
-      context.fill();
-      return true;
-    });
+      context.moveTo(x - offsetX * trail, y - offsetY * trail);
+      context.lineTo(x, y);
+      context.stroke();
+      particle.x = x;
+      particle.y = y;
+    }
+
     context.globalAlpha = 1;
-    if (points.length) frame = effects.requestAnimationFrame(draw);
+    frame = effects.requestAnimationFrame(draw);
   }
 
   window.addEventListener("pointermove", function (event) {
     if (event.pointerType !== "mouse" || !enabled()) return;
-    if (event.target instanceof Element && event.target.closest("dialog[open]")) {
+    if (event.target instanceof Element && event.target.closest("dialog[open], [role='dialog'][aria-modal='true']")) {
       clear();
       return;
     }
-    var now = performance.now();
     cursor = {x: event.clientX, y: event.clientY};
-    if (lastSeed && now - lastSeed < 42) return;
-    var maximum = Math.min(64, effects.getEffectComplexity("particles", 32, 12));
-    var count = Math.min(points.length ? 3 : 10, maximum - points.length);
-    for (var index = 0; index < count; index += 1) {
-      var angle = Math.random() * Math.PI * 2;
-      var distance = 30 + Math.random() * 85;
-      points.push({
-        x: cursor.x + Math.cos(angle) * distance,
-        y: cursor.y + Math.sin(angle) * distance,
-        offsetX: Math.cos(angle) * (4 + Math.random() * 11),
-        offsetY: Math.sin(angle) * (4 + Math.random() * 11),
-        opacity: 0.22 + Math.random() * 0.23,
-        radius: 0.9 + Math.random() * 1.6,
-        life: 380 + Math.random() * 410,
-        created: now,
-        previous: now
-      });
+    pressed = (event.buttons & 1) !== 0;
+    if (!particles.length) {
+      var count = effects.getEffectComplexity("particles", 25, 12);
+      particles = Array.from({length: count}, function (_, index) { return addParticle(index); });
     }
-    lastSeed = now;
-    if (!frame && points.length) frame = effects.requestAnimationFrame(draw);
+    if (!frame) frame = effects.requestAnimationFrame(draw);
   }, {passive: true});
 
-  resize();
-  updateColor();
+  window.addEventListener("pointerdown", function (event) {
+    if (cursor && event.pointerType === "mouse" && event.button === 0) pressed = true;
+  }, {passive: true});
+  window.addEventListener("pointerup", function (event) {
+    if (event.pointerType === "mouse" && event.button === 0) pressed = false;
+  }, {passive: true});
+  document.addEventListener("pointerout", function (event) {
+    if (event.pointerType === "mouse" && !event.relatedTarget) clear();
+  }, {passive: true});
+  window.addEventListener("pointercancel", clear, {passive: true});
   window.addEventListener("resize", resize, {passive: true});
   window.addEventListener("blur", clear);
   window.addEventListener("yusen:effects-settings-change", clear);
   document.addEventListener("visibilitychange", clear);
-  reducedMotion.addEventListener("change", clear);
-  new MutationObserver(updateColor).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+  motion.addEventListener("change", clear);
+  resize();
 })();

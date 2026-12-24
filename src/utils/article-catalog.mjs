@@ -7,6 +7,10 @@ export function inSection(path, section) {
   return !section || path.startsWith(section + '/');
 }
 
+export function isStudyLanding(path) {
+  return /^\/?docs\/notes(?:\/index(?:\.mdx?)?)?\/?$/i.test(path);
+}
+
 export function notesUrl({path, section, tag} = {}) {
   const query = new URLSearchParams();
   if (path) query.set('path', path);

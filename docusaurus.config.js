@@ -54,6 +54,8 @@ const config = {
           position: 'right',
         },
 		 {
+              type: 'custom-articleSection',
+              section: 'docs/etc',
               label: '其他文章',
 			  position: 'right',
               to: '/notes/?path=docs%2Fetc%2Findex.md',
@@ -98,7 +100,7 @@ const config = {
           },
 		 {
               label: '笔记',
-              to: '/notes/?path=docs%2Fnotes%2Findex.md',
+              to: '/notes/?section=docs%2Fnotes',
           },
 		  {
               label: '杂项',
@@ -251,7 +253,7 @@ const config = {
         },
         blog: false,
         theme: {
-          customCss: [require.resolve('./src/css/custom.scss')],
+          customCss: [require.resolve('./src/css/custom.scss'), require.resolve('./src/css/site-theme.css')],
         },
         sitemap: {
           changefreq: 'daily',
