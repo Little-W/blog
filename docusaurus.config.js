@@ -25,6 +25,7 @@ const config = {
     },
 	*/
     metadata: [
+      ...(process.env.GITHUB_SHA ? [{name: 'build-revision', content: process.env.GITHUB_SHA.slice(0, 12)}] : []),
       {
         name: 'keywords',
         content:'Yusen'
