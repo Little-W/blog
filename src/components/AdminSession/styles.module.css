@@ -44,6 +44,7 @@
 
 .alignStart .hoverPanel {
   left: 0;
+  max-width: calc(100vw - 4.75rem);
   transform: translate(0, -8px);
 }
 

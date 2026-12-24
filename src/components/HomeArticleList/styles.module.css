@@ -251,6 +251,7 @@
   .sidebar, .selection { display: none; }
   .select {
     display: block;
+    flex: 1 1 0;
     min-width: 0;
     max-width: min(52%, 18rem);
     text-overflow: ellipsis;
