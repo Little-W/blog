@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {articleSummary} from '../netlify/lib/articles.mjs';
-import {homeArticles} from '../src/utils/article-catalog.mjs';
+import {homeArticles, homeSections, recommendedArticles} from '../src/utils/article-catalog.mjs';
 
 test('previews retain readable prose, inline code and ruby readings', () => {
   const {excerpt} = articleSummary('docs/notes/lesson.mdx', [
@@ -40,4 +40,24 @@ test('the home feed includes articles in date order and skips category pages and
   ];
   assert.deepEqual(homeArticles(articles), [articles[4], articles[5], articles[0]]);
   assert.deepEqual(homeArticles(null), []);
+});
+
+test('category counts use the nearest configured topic and include only available articles', () => {
+  const titles = new Map([['docs/set', '设计'], ['docs/set/test', '测试']]);
+  const articles = [{section: 'docs/set'}, {section: 'docs/set/test'}, {section: 'docs/set/test/tools'}];
+  assert.deepEqual(homeSections(articles, titles), [
+    {section: 'docs/set/test', label: '测试', count: 2},
+    {section: 'docs/set', label: '设计', count: 1},
+  ]);
+});
+
+test('recommendations prioritize editorial tags and cover distinct topics before repeating a topic', () => {
+  const article = (section, id, tags = []) => ({section, path: section + '/' + id + '.md', tags});
+  const first = article('docs/a', 'one');
+  const second = article('docs/a', 'two');
+  const pinned = article('docs/b', 'pin', ['推荐']);
+  const other = article('docs/c', 'other');
+  const articles = [first, second, pinned, other, article('docs/d', 'index')];
+  assert.deepEqual(recommendedArticles(articles, 3), [pinned, first, other]);
+  assert.deepEqual(recommendedArticles(articles), [pinned, first, other, second]);
 });

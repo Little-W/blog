@@ -74,3 +74,29 @@ export function articleTags(articles) {
   return [...counts].map(([tag, count]) => ({tag, count}))
     .sort((a, b) => b.count - a.count || collator.compare(a.tag, b.tag));
 }
+
+export function homeSections(articles, titles) {
+  const sections = new Map();
+  for (const article of articles) {
+    const section = namedSection(article.section, titles);
+    if (!section) continue;
+    const entry = sections.get(section) || {section, label: titles.get(section), count: 0};
+    entry.count++;
+    sections.set(section, entry);
+  }
+  return [...sections.values()].sort((a, b) => b.count - a.count || collator.compare(a.label, b.label));
+}
+
+export function recommendedArticles(articles, limit = 6) {
+  const available = homeArticles(articles).filter(({path}) => path.startsWith('docs/'));
+  const pinned = available.filter(({tags}) => tags.some((tag) => /^(?:首页|推荐|精选)$/u.test(tag)));
+  const sections = new Set(pinned.map(({section}) => section));
+  const result = new Set(pinned);
+  for (const article of available) {
+    if (!sections.has(article.section)) {
+      sections.add(article.section);
+      result.add(article);
+    }
+  }
+  return [...new Set([...result, ...available])].slice(0, limit);
+}
